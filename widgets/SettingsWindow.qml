@@ -1017,8 +1017,12 @@ PanelWindow {
                         }
                     }
 
+                    SettingsToggles {
+                        visible: root.section === "toggles"
+                    }
+
                     RyuText {
-                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock"
+                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "toggles"
                         text: "Esta sección llega en un próximo paso."
                         color: Theme.surfaceVariantText
                         size: Theme.font.md
