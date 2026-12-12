@@ -10,6 +10,44 @@ import qs.widgets
 //  Ryu Shell · Panel de ajustes (4.20)
 //  No tapa la barra: los cambios se ven en vivo en ella.
 //  Se cierra con Esc, con la ✕ o con clic afuera.
+//
+//  Teclado (aprobado 2026-12-12; todo se decide en Keys.onPressed de "keys"):
+//    Tab / Shift+Tab   recorren los controles en orden, con vuelta al final:
+//                      · afuera de la sección: menú lateral → pie (Ayuda, …)
+//                      · dentro de la sección: menú lateral → opciones → pie
+//    Enter / ▶         en el menú lateral: entran a la sección (si no tiene controles, nada)
+//    Retroceso         vuelve al menú lateral (también Shift+Tab desde la primera opción)
+//    ▲ ▼               anterior / siguiente control (nunca cambian de menú)
+//    ◀ ▶               control vecino de la misma fila (botones del pie); los controles
+//                      con valor (opciones, deslizadores, listas) usan ◀ ▶ por su cuenta
+//    Enter / Espacio   pulsar
+//    Esc               cierra lista, aviso o panel (con el aviso si hay cambios)
+//  En el menú lateral: ▲ ▼ cambian de sección al instante.
+//
+//  "Dentro de la sección" = el foco está en un control del contenido; "afuera" = el
+//  foco está en el menú lateral. El foco en el pie no cambia nada.
+//  Un control entra en la lista si tiene kbNav: true (y está visible y habilitado).
+//  Los controles nuevos solo necesitan eso para entrar al recorrido.
+//
+//  Márgenes: "edge" es la distancia de la ✕ al borde de arriba y al borde derecho.
+//  El título «Ajustes Ryu» y el menú lateral usan esa misma distancia arriba y a la
+//  izquierda; todo lo demás (línea divisoria, contenido, pie) se calcula desde el
+//  menú lateral y se acomoda solo. La A del título queda alineada con la A de
+//  «Apariencia» (mismo margen interno que el texto de las entradas).
+//
+//  Contenido: su borde superior queda a la altura del borde superior de la primera
+//  sección del menú lateral. view.pad es el margen interno que evita que se corte
+//  el anillo de foco del primer control (la zona de contenido recorta lo que sobresale).
+//
+//  Aviso y Ayuda: al abrirse, el foco pasa a un punto invisible (no queda ningún
+//  anillo atrás); solo se mueve la marca de la ventana (◀ ▶ o Tab para elegir,
+//  Enter para confirmar). Al cerrarse, el foco vuelve al control anterior.
+//  Aviso «Hay cambios sin aplicar»: empieza en Aplicar; Descartar y Aplicar no
+//  cierran el panel. Ayuda: empieza en Entendido.
+//
+//  Enlaces: se abren con "gio open" (navegador predeterminado del usuario).
+//  "xdg-open" no sirve aquí: en KDE decide por su cuenta y abría Chromium.
+//
 //  Mientras hay un módulo de KDE abierto desde el panel, el panel
 //  baja de capa (queda detrás como marco) y suelta el teclado.
 //  La ventana de KDE tapa la ✕: primero se cierra KDE y luego Ryu.
@@ -40,10 +78,169 @@ PanelWindow {
 
     readonly property string repo: "https://github.com/Giodeos/RyuShell"
 
-    // Se cierra el panel para que no tape el navegador (el borrador se conserva)
+    // ---------- Teclado ----------
+    // true cuando el foco está (o estuvo por última vez) en un control del contenido;
+    // false cuando está en el menú lateral. Decide si Tab recorre las opciones.
+    property bool inSection: false
+    // Botón marcado en el aviso: 0 = Cancelar, 1 = Descartar, 2 = Aplicar
+    property int askIndex: 2
+    // Botón marcado en la Ayuda: 0 = Reportar o comentar, 1 = Entendido
+    property int helpIndex: 1
+    // Control que tenía el foco antes de abrir el aviso o la Ayuda
+    property Item returnFocus: null
+    readonly property bool dialogOpen: SettingsPanel.asking || SettingsPanel.helping
+
+    // Acción de un botón del aviso (con teclado o con mouse). Ninguna cierra el panel.
+    function askAction(index) {
+        if (index === 0) SettingsPanel.asking = false;
+        else if (index === 1) { SettingsPanel.discard(); SettingsPanel.asking = false; }
+        else if (SettingsPanel.apply()) SettingsPanel.asking = false;
+    }
+
+    // Enter: ejecuta el botón marcado del aviso o de la Ayuda
+    function confirmKey() {
+        if (SettingsPanel.asking) {
+            root.askAction(root.askIndex);
+        } else if (SettingsPanel.helping) {
+            if (root.helpIndex === 0) root.openLink(root.repo + "/issues/new");
+            else SettingsPanel.helping = false;
+        }
+    }
+
+    // El foco pasa a un punto invisible al abrir el aviso o la Ayuda
+    // y vuelve al control anterior al cerrarlos.
+    function dialogFocus(opened) {
+        if (opened) {
+            root.returnFocus = keys.Window.activeFocusItem;
+            trap.forceActiveFocus();
+        } else if (!root.dialogOpen) {
+            const it = root.returnFocus;
+            root.returnFocus = null;
+            if (it && it !== trap && it !== keys) it.forceActiveFocus();
+            else trap.forceActiveFocus();
+        }
+    }
+
+    // ¿"item" está dentro de "container" (o es él mismo)?
+    function isInside(item, container) {
+        let p = item;
+        while (p) {
+            if (p === container) return true;
+            p = p.parent;
+        }
+        return false;
+    }
+
+    // Todos los controles del teclado, en orden de pantalla
+    // (menú lateral, contenido, pie). Solo visibles y habilitados.
+    function collect() {
+        const out = [];
+        const walk = it => {
+            if (!it || !it.visible) return;
+            if (it.kbNav === true && it.enabled) out.push(it);
+            const ch = it.children;
+            for (let i = 0; i < ch.length; ++i) walk(ch[i]);
+        };
+            walk(panel);
+            return out;
+    }
+
+    // Lista que recorre Tab: afuera de la sección se saltan las opciones
+    function navList() {
+        return root.collect().filter(it => root.inSection || !root.isInside(it, content));
+    }
+
+    // Posición en la lista del control que tiene el foco (o de su control padre); -1 si ninguno
+    function navIndex(list) {
+        let cur = keys.Window.activeFocusItem;
+        let i = -1;
+        while (cur && i < 0) {
+            i = list.indexOf(cur);
+            cur = cur.parent;
+        }
+        return i;
+    }
+
+    // Tab (step = 1) y Shift+Tab (step = -1): con vuelta al final
+    function navMove(step) {
+        const list = root.navList();
+        if (list.length === 0) return;
+        const i = root.navIndex(list);
+        const n = i < 0 ? (step > 0 ? 0 : list.length - 1)
+        : (i + step + list.length) % list.length;
+        list[n].forceActiveFocus();
+    }
+
+    // ▲ (dir = -1) y ▼ (dir = 1): control anterior / siguiente, sin vuelta
+    // y sin entrar ni salir del menú lateral (para eso: Tab, Enter, Retroceso).
+    function navVert(dir) {
+        const list = root.navList().filter(it => !root.isInside(it, side));
+        if (list.length === 0) return;
+        const i = root.navIndex(list);
+        if (i < 0) {
+            root.navMove(dir);
+            return;
+        }
+        list[Math.max(0, Math.min(list.length - 1, i + dir))].forceActiveFocus();
+    }
+
+    // ¿Están los dos controles en la misma fila de la pantalla?
+    function sameRow(a, b) {
+        const pa = a.mapToItem(null, 0, 0);
+        const pb = b.mapToItem(null, 0, 0);
+        return Math.abs(pa.y - pb.y) < Math.max(a.height, b.height) / 2;
+    }
+
+    // ◀ (dir = -1) y ▶ (dir = 1): vecino de la misma fila; sin vecino no hace nada
+    function navHoriz(dir) {
+        const list = root.navList();
+        const i = root.navIndex(list);
+        if (i < 0) {
+            root.navMove(dir);
+            return;
+        }
+        const n = i + dir;
+        if (n >= 0 && n < list.length && !root.isInside(list[n], side) && root.sameRow(list[i], list[n]))
+            list[n].forceActiveFocus();
+    }
+
+    // Foco a la sección activa del menú lateral
+    function toSidebar() {
+        const i = root.sections.findIndex(s => s.id === root.section);
+        const it = sideRep.itemAt(i);
+        if (it) it.forceActiveFocus();
+    }
+
+    // Enter o ▶ en el menú lateral: entra al primer control de la sección.
+    // Si la sección todavía no tiene controles, no hace nada.
+    function enterSection() {
+        const first = root.collect().find(it => root.isInside(it, content));
+        if (first) first.forceActiveFocus();
+    }
+
+    // Menú lateral: elige la sección i y le pasa el foco
+    function goSection(i) {
+        if (i < 0 || i >= root.sections.length) return;
+        SettingsPanel.section = root.sections[i].id;
+        const it = sideRep.itemAt(i);
+        if (it) it.forceActiveFocus();
+    }
+
+    // Desplaza el contenido para que el control enfocado se vea
+    function reveal(item) {
+        if (!item || !root.isInside(item, content)) return;
+        const y = item.mapToItem(view.contentItem, 0, 0).y;
+        const maxY = Math.max(0, view.contentHeight - view.height);
+        if (y < view.contentY) view.contentY = Math.max(0, y - Theme.spacing.lg);
+        else if (y + item.height > view.contentY + view.height)
+            view.contentY = Math.min(maxY, y + item.height - view.height + Theme.spacing.lg);
+    }
+
+    // Se cierra el panel para que no tape el navegador (el borrador se conserva).
+    // "gio open" abre el enlace en el navegador predeterminado del usuario.
     function openLink(url) {
         SettingsPanel.close();
-        Quickshell.execDetached(["xdg-open", url]);
+        Quickshell.execDetached(["gio", "open", url]);
     }
 
     // ---------- Módulos de KDE ----------
@@ -51,6 +248,9 @@ PanelWindow {
     readonly property bool kdeOpen: kdeProc.running
     // Margen entre la ventana de KDE y el borde del panel (arriba, derecha y abajo)
     readonly property int kdeMargin: Theme.spacing.lg
+    // Distancia de la ✕ al borde de arriba y al borde derecho del panel.
+    // El título y el menú lateral usan la misma distancia arriba y a la izquierda.
+    readonly property int edge: root.kdeMargin + Theme.spacing.sm
 
     Process { id: kdeProc }
 
@@ -119,14 +319,106 @@ PanelWindow {
         }
     }
 
-    Item {
+    // FocusScope: si el control enfocado se deshabilita u oculta, el foco
+    // vuelve aquí y el teclado (Escape incluido) sigue funcionando.
+    FocusScope {
+        id: keys
         anchors.fill: parent
         focus: true
-        Keys.onEscapePressed: {
-            if (SettingsPanel.asking) SettingsPanel.asking = false;
-            else if (SettingsPanel.helping) SettingsPanel.helping = false;
-            else SettingsPanel.requestClose();
+
+        // Punto de foco invisible: no tiene anillo. Recibe el teclado mientras
+        // hay un aviso o la Ayuda abiertos y al abrir el panel.
+        Item { id: trap }
+
+        Keys.onPressed: event => {
+            const k = event.key;
+
+            if (k === Qt.Key_Escape) {
+                if (SettingsPanel.asking) SettingsPanel.asking = false;
+                else if (SettingsPanel.helping) SettingsPanel.helping = false;
+                else SettingsPanel.requestClose();
+                event.accepted = true;
+                return;
+            }
+
+            // Aviso o Ayuda abiertos: el teclado es solo de esa ventana
+            if (root.dialogOpen) {
+                if (SettingsPanel.asking) {
+                    if (k === Qt.Key_Left) root.askIndex = Math.max(0, root.askIndex - 1);
+                    else if (k === Qt.Key_Right) root.askIndex = Math.min(2, root.askIndex + 1);
+                    else if (k === Qt.Key_Tab) root.askIndex = (root.askIndex + 1) % 3;
+                    else if (k === Qt.Key_Backtab) root.askIndex = (root.askIndex + 2) % 3;
+                } else {
+                    if (k === Qt.Key_Left || k === Qt.Key_Up) root.helpIndex = 0;
+                    else if (k === Qt.Key_Right || k === Qt.Key_Down) root.helpIndex = 1;
+                    else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) root.helpIndex = 1 - root.helpIndex;
+                }
+                if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) root.confirmKey();
+                event.accepted = true;
+                return;
+            }
+
+            // Recorrido normal por los controles del panel
+            if (k === Qt.Key_Tab) {
+                root.navMove(1);
+                event.accepted = true;
+            } else if (k === Qt.Key_Backtab) {
+                root.navMove(-1);
+                event.accepted = true;
+            } else if (k === Qt.Key_Down) {
+                root.navVert(1);
+                event.accepted = true;
+            } else if (k === Qt.Key_Up) {
+                root.navVert(-1);
+                event.accepted = true;
+            } else if (k === Qt.Key_Right) {
+                root.navHoriz(1);
+                event.accepted = true;
+            } else if (k === Qt.Key_Left) {
+                root.navHoriz(-1);
+                event.accepted = true;
+            } else if (k === Qt.Key_Backspace) {
+                root.toSidebar();
+                event.accepted = true;
+            }
         }
+
+        // El teclado solo llega si hay un punto con foco: se lo pedimos
+        // al mostrar el panel (sin anillo) y al volver de la ventana de KDE.
+        Connections {
+            target: root
+            function onVisibleChanged() {
+                if (root.visible) {
+                    root.inSection = false;
+                    trap.forceActiveFocus();
+                }
+            }
+            function onKdeOpenChanged() { if (!root.kdeOpen) keys.forceActiveFocus(); }
+        }
+        // Aviso y Ayuda: el foco pasa a la ventana abierta y vuelve al cerrarla
+        Connections {
+            target: SettingsPanel
+            function onAskingChanged() {
+                if (SettingsPanel.asking) root.askIndex = 2;
+                root.dialogFocus(SettingsPanel.asking);
+            }
+            function onHelpingChanged() {
+                if (SettingsPanel.helping) root.helpIndex = 1;
+                root.dialogFocus(SettingsPanel.helping);
+            }
+        }
+        // Dónde está el foco: menú lateral = afuera de la sección, contenido = dentro.
+        // El control enfocado siempre queda a la vista.
+        Connections {
+            target: keys.Window
+            function onActiveFocusItemChanged() {
+                const it = keys.Window.activeFocusItem;
+                if (root.isInside(it, side)) root.inSection = false;
+                else if (root.isInside(it, content)) root.inSection = true;
+                root.reveal(it);
+            }
+        }
+        Component.onCompleted: trap.forceActiveFocus()
 
         Rectangle {
             id: panel
@@ -141,12 +433,16 @@ PanelWindow {
 
             Column {
                 id: side
-                x: Theme.spacing.lg
-                y: Theme.spacing.lg
+                // Misma distancia al borde que la ✕ (arriba y derecha)
+                x: root.edge
+                y: root.edge
                 width: 220
                 spacing: Theme.spacing.xs
 
                 RyuText {
+                    // Misma sangría que el texto de las entradas: la A queda
+                    // alineada con la A de «Apariencia»
+                    x: Theme.spacing.md
                     height: 40
                     text: "Ajustes Ryu"
                     color: Theme.surfaceText
@@ -155,17 +451,31 @@ PanelWindow {
                 }
 
                 Repeater {
+                    id: sideRep
                     model: root.sections
 
                     Rectangle {
                         id: entry
                         required property var modelData
+                        required property int index
                         readonly property bool active: root.section === entry.modelData.id
+
+                        // Solo la sección activa entra en la lista del teclado
+                        property bool kbNav: entry.active
 
                         width: side.width
                         height: 38
                         radius: Theme.radius.md
                         color: Theme.alpha(Theme.primary, entry.active ? 0.22 : (hover.containsMouse ? 0.1 : 0))
+
+                        // ▲ ▼ cambian de sección; Enter o ▶ entran a la sección
+                        Keys.onUpPressed: root.goSection(entry.index - 1)
+                        Keys.onDownPressed: root.goSection(entry.index + 1)
+                        Keys.onLeftPressed: {}
+                        Keys.onRightPressed: root.enterSection()
+                        Keys.onReturnPressed: root.enterSection()
+                        Keys.onEnterPressed: root.enterSection()
+                        Keys.onSpacePressed: root.enterSection()
 
                         RyuText {
                             x: Theme.spacing.md
@@ -175,12 +485,26 @@ PanelWindow {
                             size: Theme.font.md
                         }
 
+                        // Anillo de foco (teclado)
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: -2
+                            radius: Theme.radius.md + 2
+                            color: "transparent"
+                            border.width: 2
+                            border.color: Theme.surfaceText
+                            visible: entry.activeFocus
+                        }
+
                         MouseArea {
                             id: hover
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: SettingsPanel.section = entry.modelData.id
+                            onClicked: {
+                                SettingsPanel.section = entry.modelData.id;
+                                entry.forceActiveFocus();
+                            }
                         }
                     }
                 }
@@ -195,16 +519,23 @@ PanelWindow {
 
             Flickable {
                 id: view
+                // Margen interno: la zona de contenido recorta lo que sobresale, y sin
+                // él se corta el anillo de foco del primer control.
+                readonly property int pad: 8
+
                 x: side.x + side.width + Theme.spacing.lg + 1
-                y: 48
+                // El contenido (content.y = pad) empieza justo a la altura del borde
+                // superior de la primera sección del menú lateral.
+                y: side.y + 40 + Theme.spacing.xs - view.pad
                 width: panel.width - x - Theme.spacing.sm
                 height: panel.height - y - footer.height
-                contentHeight: content.height + Theme.spacing.xl
+                contentHeight: content.height + view.pad + Theme.spacing.xl
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
 
                 Column {
                     id: content
+                    y: view.pad
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: root.section === "fonts" ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
                     spacing: Theme.spacing.xl
@@ -405,10 +736,11 @@ PanelWindow {
             Text {
                 // Queda dentro del área que tapa la ventana de KDE
                 // (kdeMargin + sm desde el borde de arriba y el derecho).
+                // Esa distancia (edge) es la referencia de márgenes del panel.
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.topMargin: root.kdeMargin + Theme.spacing.sm
-                anchors.rightMargin: root.kdeMargin + Theme.spacing.sm
+                anchors.topMargin: root.edge
+                anchors.rightMargin: root.edge
                 text: "✕"
                 color: close.containsMouse ? Theme.primary : Theme.surfaceVariantText
                 font.pixelSize: Theme.font.lg
@@ -509,7 +841,7 @@ PanelWindow {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             lineHeight: 1.3
-                            text: SettingsPanel.asking ? "¿Qué quieres hacer antes de cerrar?"
+                            text: SettingsPanel.asking ? "¿Qué quieres hacer con los cambios?"
                             : (root.help[root.section] ?? "") + root.help.general
                             color: Theme.surfaceText
                             size: Theme.font.md
@@ -533,32 +865,44 @@ PanelWindow {
                             anchors.right: parent.right
                             spacing: Theme.spacing.sm
 
+                            // Los botones de la ventana no entran en la lista del teclado
+                            // (kbNav: false): los maneja el Keys.onPressed de arriba.
                             SettingsButton {
                                 visible: !SettingsPanel.asking
+                                kbNav: false
                                 label: "Reportar o comentar"
+                                marked: SettingsPanel.helping && root.helpIndex === 0
                                 onClicked: root.openLink(root.repo + "/issues/new")
                             }
 
                             SettingsButton {
                                 visible: SettingsPanel.asking
+                                kbNav: false
                                 label: "Cancelar"
-                                onClicked: SettingsPanel.asking = false
+                                marked: root.askIndex === 0
+                                onClicked: root.askAction(0)
                             }
                             SettingsButton {
                                 visible: SettingsPanel.asking
+                                kbNav: false
                                 label: "Descartar"
-                                onClicked: { SettingsPanel.discard(); SettingsPanel.close(); }
+                                marked: root.askIndex === 1
+                                onClicked: root.askAction(1)
                             }
                             SettingsButton {
                                 visible: SettingsPanel.asking
+                                kbNav: false
                                 label: "Aplicar"
                                 primary: true
-                                onClicked: { if (SettingsPanel.apply()) SettingsPanel.close(); }
+                                marked: root.askIndex === 2
+                                onClicked: root.askAction(2)
                             }
                             SettingsButton {
                                 visible: !SettingsPanel.asking
+                                kbNav: false
                                 label: "Entendido"
                                 primary: true
+                                marked: SettingsPanel.helping && root.helpIndex === 1
                                 onClicked: SettingsPanel.helping = false
                             }
                         }
