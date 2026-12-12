@@ -27,10 +27,7 @@
     "format": "12h",
     "leadingZero": true,
     "suffix": "a.m.",
-    "suffixPosition": "baseline",
-    "dayCase": "Dom",
     "showYear": false,
-    "clickShowsLongDate": true,
     "longDate": "hover"
   },
   "weather": {
