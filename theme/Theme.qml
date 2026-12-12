@@ -66,6 +66,21 @@ Singleton {
                 property real spacing: 0               // espaciado entre letras (px)
             }
 
+            property JsonObject clock: JsonObject {
+                property string format: "12h"          // 12h | 24h
+                property bool leadingZero: true        // 09:47 (true) o 9:47 (false)
+                property string suffix: "a.m."         // off | a.m. | am | AM (solo en 12 h)
+                property bool showYear: false          // Dom 22 Nov 2026
+                property string longDate: "hover"      // hover | click | never
+            }
+
+            property JsonObject weather: JsonObject {
+                property string city: "Cúcuta"
+                property real latitude: 7.90745
+                property real longitude: -72.5049
+                property string timezone: "America/Bogota"
+            }
+
             property JsonObject bar: JsonObject {
                 property string design: "ryuketsu"            // ryuketsu | nagare | shima | tama
                 property string position: "top"            // top | bottom | left | right
@@ -227,8 +242,8 @@ Singleton {
     readonly property real barTint: settings.appearance.barTintPercent / 100
     readonly property color barBase: Qt.tint(root.background, root.alpha(root.primary, root.barTint))
     readonly property int barOpacityPercent: settings.appearance.barOpacity >= 0
-        ? Math.min(100, settings.appearance.barOpacity)
-        : (root.surfaceStyle === "modern" ? 95 : (root.surfaceStyle === "transparent" ? 0 : 72))
+    ? Math.min(100, settings.appearance.barOpacity)
+    : (root.surfaceStyle === "modern" ? 95 : (root.surfaceStyle === "transparent" ? 0 : 72))
     readonly property color barBackground: root.alpha(root.barBase, root.barOpacityPercent / 100)
     readonly property color barBorder: root.primary
 
@@ -255,6 +270,19 @@ Singleton {
     readonly property int borderWidth: surfaceStyle === "modern" ? 2 : 1
     readonly property string motif: settings.appearance.motif
     readonly property string levelBarStyle: settings.appearance.levelBarStyle
+
+    // ---------- Reloj ----------
+    readonly property string clockFormat: settings.clock.format          // 12h | 24h
+    readonly property bool clockLeadingZero: settings.clock.leadingZero
+    readonly property string clockSuffix: settings.clock.suffix          // off | a.m. | am | AM
+    readonly property bool clockShowYear: settings.clock.showYear
+    readonly property string clockLongDate: settings.clock.longDate      // hover | click | never
+
+    // ---------- Clima ----------
+    readonly property string weatherCity: settings.weather.city
+    readonly property real weatherLatitude: settings.weather.latitude
+    readonly property real weatherLongitude: settings.weather.longitude
+    readonly property string weatherTimezone: settings.weather.timezone
 
     // ---------- Barra: diseño y posición ----------
     // ryuketsu = Ryūketsu, nagare = Nagare,

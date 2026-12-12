@@ -3,15 +3,18 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.theme
 
 // ============================================================
 //  Ryu Shell · Clima (Open-Meteo, sin clave)
 //  · Descarga el clima actual y el pronóstico de hoy y mañana
 //  · Se actualiza al arrancar, cada 15 min, al abrir el panel
-//    (si pasaron más de 5 min), al volver de suspensión y
-//    reintenta a los 2 minutos si falla
+//    (si pasaron más de 5 min), al volver de suspensión, al
+//    cambiar la ciudad y reintenta a los 2 minutos si falla
 //  · Si falla conserva los últimos datos buenos
+//  · La ciudad sale de settings.json → weather.* (4.20g)
 //  · API:
+//      Ciudad: city, latitude, longitude, timezone
 //      Ahora:  temp, feelsLike (°C) · humidity (%) · wind (km/h)
 //              code (WMO) · description · isDay
 //      Hoy:    maxToday, minToday (°C) · rainChance (%) · uvMax
@@ -19,16 +22,24 @@ import Quickshell.Io
 //              tomorrowCode · tomorrowDescription
 //      Estado: loaded / error / lastFetch
 //      Weather.refresh() / refreshIfStale()
+//      Búsqueda de ciudad (panel de ajustes):
+//        Weather.search("nombre") → results: [{ name, label,
+//        latitude, longitude, timezone }] · searching · searchError
+//        Weather.clearSearch()
+//      Vista previa de otra ciudad (panel de ajustes; no toca el clima real):
+//        Weather.preview(lat, lon, tz) → previewTemp, previewMax,
+//        previewMin, previewDescription · previewLoading · previewError
+//        Weather.clearPreview()
 // ============================================================
 
 Singleton {
     id: root
 
-    // Ciudad (por ahora fija: Cúcuta)
-    readonly property string city: "Cúcuta"
-    readonly property real latitude: 7.90745
-    readonly property real longitude: -72.5049
-    readonly property string timezone: "America/Bogota"
+    // Ciudad (la guardada en los ajustes; por defecto Cúcuta)
+    readonly property string city: Theme.weatherCity
+    readonly property real latitude: Theme.weatherLatitude
+    readonly property real longitude: Theme.weatherLongitude
+    readonly property string timezone: Theme.weatherTimezone
 
     property bool loaded: false
     property string error: ""
@@ -64,6 +75,12 @@ Singleton {
     + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max"
     + "&forecast_days=2"
     + "&timezone=" + encodeURIComponent(timezone)
+
+    // Si cambia la ciudad guardada, se descarga de nuevo
+    onUrlChanged: {
+        fetchProc.running = false;
+        Qt.callLater(root.refresh);
+    }
 
     // ---------- Descarga ----------
     function refresh() {
@@ -119,6 +136,147 @@ Singleton {
         } catch (e) {
             error = "Respuesta no válida de Open-Meteo";
             retryTimer.restart();
+        }
+    }
+
+    // ---------- Búsqueda de ciudad (buscador de Open-Meteo) ----------
+    property var results: []
+    property bool searching: false
+    property string searchError: ""
+
+    function search(query) {
+        const q = (query || "").trim();
+        root.results = [];
+        root.searchError = "";
+        if (q.length < 2) return;
+        root.searching = true;
+        searchProc.running = false;
+        searchProc.command = ["curl", "-fsS", "--max-time", "15",
+        "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(q)
+        + "&count=5&language=es&format=json"];
+        searchProc.running = true;
+    }
+
+    function clearSearch() {
+        searchProc.running = false;
+        root.results = [];
+        root.searching = false;
+        root.searchError = "";
+    }
+
+    function parseSearch(text) {
+        if (!text) return;
+        root.searching = false;
+        try {
+            const j = JSON.parse(text);
+            const list = (j.results || []).map(r => ({
+                name: r.name,
+                label: r.name + (r.admin1 ? ", " + r.admin1 : "") + (r.country ? ", " + r.country : ""),
+                                                     latitude: r.latitude,
+                                                     longitude: r.longitude,
+                                                     timezone: r.timezone || "UTC"
+            }));
+            root.results = list;
+            root.searchError = list.length === 0 ? "No encontré esa ciudad" : "";
+        } catch (e) {
+            root.searchError = "Respuesta no válida del buscador";
+        }
+    }
+
+    Process {
+        id: searchProc
+        command: ["true"]
+        stdout: StdioCollector {
+            onStreamFinished: root.parseSearch(this.text)
+        }
+        onExited: code => {
+            if (code !== 0) {
+                root.searching = false;
+                root.searchError = "Sin conexión con el buscador";
+            }
+        }
+    }
+
+    // ---------- Vista previa de otra ciudad (panel de ajustes) ----------
+    // Consulta aparte: no cambia ninguno de los datos reales de arriba.
+    property bool previewLoading: false
+    property string previewError: ""
+    property int previewTemp: 0
+    property int previewMax: 0
+    property int previewMin: 0
+    property int previewCode: 0
+    readonly property string previewDescription: describe(previewCode)
+
+    // Ciudad que se quiere ver ("" = ninguna) y la que está descargando
+    property string previewKey: ""
+    property string previewStartedKey: ""
+    property real previewLat: 0
+    property real previewLon: 0
+    property string previewTz: "UTC"
+
+    function preview(lat, lon, tz) {
+        const key = lat + "," + lon + "," + tz;
+        if (key === root.previewKey) return;
+        root.previewKey = key;
+        root.previewLat = lat;
+        root.previewLon = lon;
+        root.previewTz = tz;
+        root.previewLoading = true;
+        root.previewError = "";
+        if (!previewProc.running) root.startPreview();
+    }
+
+    function startPreview() {
+        root.previewStartedKey = root.previewKey;
+        previewProc.command = ["curl", "-fsS", "--max-time", "15",
+        "https://api.open-meteo.com/v1/forecast"
+        + "?latitude=" + root.previewLat
+        + "&longitude=" + root.previewLon
+        + "&current=temperature_2m,weather_code"
+        + "&daily=temperature_2m_max,temperature_2m_min"
+        + "&forecast_days=1"
+        + "&timezone=" + encodeURIComponent(root.previewTz)];
+        previewProc.running = true;
+    }
+
+    function clearPreview() {
+        root.previewKey = "";
+        root.previewLoading = false;
+        root.previewError = "";
+    }
+
+    function parsePreview(text) {
+        // Respuesta de una ciudad que ya no es la elegida: se ignora
+        if (!text || root.previewKey === "" || root.previewStartedKey !== root.previewKey) return;
+        try {
+            const j = JSON.parse(text);
+            root.previewTemp = Math.round(j.current.temperature_2m);
+            root.previewCode = j.current.weather_code;
+            root.previewMax = Math.round(j.daily.temperature_2m_max[0]);
+            root.previewMin = Math.round(j.daily.temperature_2m_min[0]);
+            root.previewError = "";
+        } catch (e) {
+            root.previewError = "Respuesta no válida de Open-Meteo";
+        }
+        root.previewLoading = false;
+    }
+
+    Process {
+        id: previewProc
+        command: ["true"]
+        stdout: StdioCollector {
+            onStreamFinished: root.parsePreview(this.text)
+        }
+        onExited: code => {
+            // Mientras descargaba, se eligió otra ciudad: se pide la nueva
+            if (root.previewKey !== "" && root.previewStartedKey !== root.previewKey) {
+                root.startPreview();
+                return;
+            }
+            if (code !== 0 && root.previewKey !== "") {
+                root.previewLoading = false;
+                root.previewError = "Sin conexión con Open-Meteo";
+            }
         }
     }
 

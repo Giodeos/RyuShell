@@ -21,7 +21,8 @@ import qs.widgets
 //    ◀ ▶               control vecino de la misma fila (botones del pie); los controles
 //                      con valor (opciones, deslizadores, listas) usan ◀ ▶ por su cuenta
 //    Enter / Espacio   pulsar
-//    Esc               cierra lista, aviso o panel (con el aviso si hay cambios)
+//    Esc               cierra lista, aviso o panel (con el aviso si hay cambios);
+//                      dentro de un campo de texto, vuelve al menú lateral
 //  En el menú lateral: ▲ ▼ cambian de sección al instante.
 //
 //  "Dentro de la sección" = el foco está en un control del contenido; "afuera" = el
@@ -51,6 +52,13 @@ import qs.widgets
 //  Mientras hay un módulo de KDE abierto desde el panel, el panel
 //  baja de capa (queda detrás como marco) y suelta el teclado.
 //  La ventana de KDE tapa la ✕: primero se cierra KDE y luego Ryu.
+//
+//  Sección Tiempo (4.20g): reloj (borrador + Aplicar), dirección iCal de Google
+//  Calendar (se guarda al instante con su botón; vive fuera de settings.json) y
+//  ciudad del clima (se busca con Enter y se aplica con Aplicar). A la derecha,
+//  bajo las cajas del reloj, una caja del mismo estilo muestra el clima de la
+//  ciudad elegida sin tocar el clima real. Los textos de las vistas previas llevan
+//  una sangría (previewIndent) para arrancar alineados con el interior de su caja.
 // ============================================================
 
 PanelWindow {
@@ -68,10 +76,9 @@ PanelWindow {
         { id: "appearance", label: "Apariencia" },
         { id: "bar", label: "Barra" },
         { id: "fonts", label: "Textos" },
-        { id: "clock", label: "Reloj" },
+        { id: "clock", label: "Tiempo" },
         { id: "windows", label: "Ventanas" },
         { id: "toggles", label: "Interruptores" },
-        { id: "calendar", label: "Calendario" },
         { id: "kde", label: "KDE" }
     ]
     readonly property string section: SettingsPanel.section
@@ -301,6 +308,9 @@ PanelWindow {
         + "• Si los colores no cambian, elige de nuevo el fondo (Super+Ctrl+W).\n\n",
                                  "bar": "• Elige un diseño y una posición; luego pulsa Aplicar.\n"
                                  + "• Para volver a Ryūketsu arriba: Predeterminados y Aplicar.\n\n",
+                                 "clock": "• El reloj y la ciudad se aplican con Aplicar; la vista previa de la derecha muestra el reloj.\n"
+                                 + "• Para cambiar la ciudad: escribe el nombre, pulsa Enter y elige un resultado; su clima aparece a la derecha antes de aplicar.\n"
+                                 + "• La dirección iCal se guarda al instante con su botón Guardar.\n\n",
                                  "general": "Problemas comunes\n"
                                  + "• Vincular un control o audífonos por Bluetooth: pon el dispositivo en modo de emparejar, "
                                  + "señala el ícono de Bluetooth de la barra, pulsa Buscar y luego Emparejar.\n"
@@ -537,7 +547,7 @@ PanelWindow {
                     id: content
                     y: view.pad
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: root.section === "fonts" ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
+                    width: (root.section === "fonts" || root.section === "clock") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
                     spacing: Theme.spacing.xl
 
                     // ---------- Vista previa ----------
@@ -724,8 +734,291 @@ PanelWindow {
                         }
                     }
 
+                    // ---------- Tiempo: reloj, calendario y clima ----------
+                    Row {
+                        visible: root.section === "clock"
+                        width: parent.width
+                        spacing: Theme.spacing.xl
+
+                        Column {
+                            id: timeControls
+                            width: 560
+                            spacing: Theme.spacing.lg
+
+                            // Aviso local de la dirección iCal (si no parece válida)
+                            property string icalLocalError: ""
+
+                            // ¿Hay una ciudad elegida que todavía no se aplicó?
+                            readonly property bool cityPending: SettingsPanel.draft["weather.city"] !== undefined
+
+                            // Guarda la dirección iCal al instante (no depende de Aplicar)
+                            function saveIcal() {
+                                const u = icalField.text.trim();
+                                if (!GoogleCalendar.validUrl(u)) {
+                                    timeControls.icalLocalError = "La dirección no parece válida: debe empezar con https://calendar.google.com/calendar/ical/ y terminar en .ics";
+                                    return;
+                                }
+                                timeControls.icalLocalError = "";
+                                GoogleCalendar.saveUrl(u);
+                            }
+
+                            // Al terminar de guardar sin error, se limpia el campo (la dirección es secreta)
+                            Connections {
+                                target: GoogleCalendar
+                                function onSavingChanged() {
+                                    if (!GoogleCalendar.saving && GoogleCalendar.saveError === "") icalField.clear();
+                                }
+                            }
+
+                            // Vista previa del clima de la ciudad elegida: al elegirla se guardan
+                            // 4 datos seguidos en el borrador; el temporizador espera a que terminen.
+                            Timer {
+                                id: cityPreviewTimer
+                                interval: 150
+                                onTriggered: {
+                                    if (SettingsPanel.draft["weather.city"] !== undefined)
+                                        Weather.preview(SettingsPanel.weatherLatitude, SettingsPanel.weatherLongitude, SettingsPanel.weatherTimezone);
+                                    else
+                                        Weather.clearPreview();
+                                }
+                            }
+                            Connections {
+                                target: SettingsPanel
+                                function onDraftChanged() { cityPreviewTimer.restart(); }
+                            }
+
+                            // ----- Reloj -----
+                            RyuText {
+                                text: "Reloj"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsDropdown {
+                                title: "Formato de hora"
+                                current: SettingsPanel.clockFormat
+                                options: [{ id: "12h", label: "12 horas" }, { id: "24h", label: "24 horas" }]
+                                onPicked: id => SettingsPanel.stage("clock.format", id)
+                            }
+                            SettingsDropdown {
+                                title: "Cero inicial"
+                                current: SettingsPanel.clockLeadingZero ? "on" : "off"
+                                options: [{ id: "on", label: "Sí (09:47)" }, { id: "off", label: "No (9:47)" }]
+                                onPicked: id => SettingsPanel.stage("clock.leadingZero", id === "on")
+                            }
+                            SettingsDropdown {
+                                visible: SettingsPanel.clockFormat === "12h"
+                                title: "Sufijo"
+                                current: SettingsPanel.clockSuffix
+                                options: [{ id: "off", label: "Oculto" }, { id: "a.m.", label: "a.m. / p.m." }, { id: "am", label: "am / pm" }, { id: "AM", label: "AM / PM" }]
+                                onPicked: id => SettingsPanel.stage("clock.suffix", id)
+                            }
+                            SettingsDropdown {
+                                title: "Año en la fecha"
+                                current: SettingsPanel.clockShowYear ? "on" : "off"
+                                options: [{ id: "off", label: "No" }, { id: "on", label: "Sí (Dom 22 Nov 2026)" }]
+                                onPicked: id => SettingsPanel.stage("clock.showYear", id === "on")
+                            }
+                            SettingsDropdown {
+                                title: "Fecha larga"
+                                current: SettingsPanel.clockLongDate
+                                options: [{ id: "hover", label: "Al pasar el mouse" }, { id: "click", label: "Al hacer clic" }, { id: "never", label: "Nunca" }]
+                                onPicked: id => SettingsPanel.stage("clock.longDate", id)
+                            }
+
+                            // ----- Calendario -----
+                            RyuText {
+                                text: "Calendario"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsField {
+                                id: icalField
+                                title: "Dirección iCal"
+                                placeholder: "Pega aquí la dirección secreta (.ics)"
+                                onTextChanged: timeControls.icalLocalError = ""
+                                onAccepted: timeControls.saveIcal()
+                                onEscaped: root.toSidebar()
+                            }
+                            SettingsButton {
+                                x: 170
+                                label: GoogleCalendar.saving ? "Guardando…" : "Guardar"
+                                enabled: !GoogleCalendar.saving && icalField.text.trim() !== ""
+                                onClicked: timeControls.saveIcal()
+                            }
+                            RyuText {
+                                x: 170
+                                width: parent.width - 170
+                                wrapMode: Text.WordWrap
+                                text: timeControls.icalLocalError !== "" ? timeControls.icalLocalError
+                                : GoogleCalendar.saveError !== "" ? GoogleCalendar.saveError
+                                : !GoogleCalendar.configured ? "Sin dirección guardada."
+                                : GoogleCalendar.error !== "" ? "Guardada, pero la descarga falló: " + GoogleCalendar.error
+                                : GoogleCalendar.loaded ? "Conectado · " + GoogleCalendar.eventCount + " eventos."
+                                : "Descargando…"
+                                color: (timeControls.icalLocalError !== "" || GoogleCalendar.saveError !== "" || (GoogleCalendar.configured && GoogleCalendar.error !== ""))
+                                ? Theme.error : Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+                            RyuText {
+                                x: 170
+                                width: parent.width - 170
+                                wrapMode: Text.WordWrap
+                                text: "La encuentras en Google Calendar → Configuración → tu calendario → Integrar el calendario (dirección secreta en formato iCal)."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+
+                            // ----- Clima -----
+                            RyuText {
+                                text: "Clima"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            RyuText {
+                                text: "Ciudad: " + SettingsPanel.weatherCity
+                                + (timeControls.cityPending ? "  (sin aplicar)" : "")
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            SettingsField {
+                                id: cityField
+                                title: "Buscar ciudad"
+                                placeholder: "Escribe el nombre y pulsa Enter"
+                                onAccepted: Weather.search(cityField.text)
+                                onEscaped: root.toSidebar()
+                            }
+                            RyuText {
+                                visible: Weather.searching || Weather.searchError !== ""
+                                x: 170
+                                width: parent.width - 170
+                                wrapMode: Text.WordWrap
+                                text: Weather.searching ? "Buscando…" : Weather.searchError
+                                color: Weather.searching ? Theme.surfaceVariantText : Theme.error
+                                size: Theme.font.sm
+                            }
+                            Column {
+                                x: 170
+                                spacing: Theme.spacing.xs
+                                visible: Weather.results.length > 0
+
+                                Repeater {
+                                    model: Weather.results
+
+                                    SettingsButton {
+                                        required property var modelData
+                                        label: modelData.label
+                                        onClicked: {
+                                            SettingsPanel.stageCity(modelData);
+                                            Weather.clearSearch();
+                                            cityField.clear();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ----- Vistas previas (con el borrador): reloj y clima -----
+                        Item {
+                            id: timeSlot
+                            width: Math.max(300, parent.width - timeControls.width - parent.spacing)
+                            height: clockPreview.height
+
+                            Column {
+                                id: clockPreview
+                                // Sangría de los textos: arrancan alineados con el interior de la caja
+                                readonly property int previewIndent: Theme.spacing.md
+                                width: parent.width
+                                spacing: Theme.spacing.xl
+
+                                RyuText {
+                                    x: clockPreview.previewIndent
+                                    text: "Vista previa del reloj"
+                                    color: Theme.surfaceText
+                                    size: Theme.font.lg
+                                    weight: Theme.font.bold
+                                }
+
+                                Repeater {
+                                    model: [{ label: "En reposo", long: false }, { label: "Con la fecha larga", long: true }]
+
+                                    Column {
+                                        required property var modelData
+                                        width: clockPreview.width
+                                        spacing: Theme.spacing.md
+
+                                        RyuText {
+                                            x: clockPreview.previewIndent
+                                            text: modelData.label
+                                            color: Theme.surfaceVariantText
+                                            size: Theme.font.md
+                                        }
+                                        Rectangle {
+                                            width: parent.width
+                                            height: 64
+                                            radius: Theme.radius.lg
+                                            color: SettingsPanel.barColor
+                                            border.width: 1
+                                            border.color: Theme.alpha(Theme.primary, 0.4)
+
+                                            Clock {
+                                                anchors.centerIn: parent
+                                                enabled: false
+                                                pinned: modelData.long
+                                                open: modelData.long
+                                                optFormat: SettingsPanel.clockFormat
+                                                optLeadingZero: SettingsPanel.clockLeadingZero
+                                                optSuffix: SettingsPanel.clockSuffix
+                                                optShowYear: SettingsPanel.clockShowYear
+                                                optLongDate: SettingsPanel.clockLongDate
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Clima de la ciudad elegida (el real cambia con Aplicar)
+                                Column {
+                                    visible: timeControls.cityPending
+                                    width: clockPreview.width
+                                    spacing: Theme.spacing.md
+
+                                    RyuText {
+                                        x: clockPreview.previewIndent
+                                        text: "Clima de " + SettingsPanel.weatherCity + " (sin aplicar)"
+                                        color: Theme.surfaceVariantText
+                                        size: Theme.font.md
+                                    }
+                                    Rectangle {
+                                        width: parent.width
+                                        height: Math.max(64, weatherText.implicitHeight + 2 * Theme.spacing.md)
+                                        radius: Theme.radius.lg
+                                        color: SettingsPanel.barColor
+                                        border.width: 1
+                                        border.color: Theme.alpha(Theme.primary, 0.4)
+
+                                        RyuText {
+                                            id: weatherText
+                                            anchors.centerIn: parent
+                                            width: parent.width - 2 * Theme.spacing.md
+                                            horizontalAlignment: Text.AlignHCenter
+                                            wrapMode: Text.WordWrap
+                                            text: Weather.previewError !== "" ? Weather.previewError
+                                            : Weather.previewLoading ? "Cargando el clima…"
+                                            : Weather.previewTemp + "° · " + Weather.previewDescription
+                                            + " · máx " + Weather.previewMax + "° / mín " + Weather.previewMin + "°"
+                                            color: Weather.previewError !== "" ? Theme.error : Theme.surfaceText
+                                            size: Theme.font.md
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     RyuText {
-                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar"
+                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock"
                         text: "Esta sección llega en un próximo paso."
                         color: Theme.surfaceVariantText
                         size: Theme.font.md
@@ -759,7 +1052,7 @@ PanelWindow {
             // ---------- Botones ----------
             Item {
                 id: footer
-                readonly property bool saves: root.section === "fonts" || root.section === "appearance" || root.section === "bar"
+                readonly property bool saves: root.section === "fonts" || root.section === "appearance" || root.section === "bar" || root.section === "clock"
                 x: side.x + side.width + Theme.spacing.lg + 1
                 y: panel.height - height
                 width: panel.width - x

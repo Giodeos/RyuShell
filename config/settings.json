@@ -30,7 +30,14 @@
     "suffixPosition": "baseline",
     "dayCase": "Dom",
     "showYear": false,
-    "clickShowsLongDate": true
+    "clickShowsLongDate": true,
+    "longDate": "hover"
+  },
+  "weather": {
+    "city": "Cúcuta",
+    "latitude": 7.90745,
+    "longitude": -72.5049,
+    "timezone": "America/Bogota"
   },
   "bar": {
     "design": "ryuketsu",

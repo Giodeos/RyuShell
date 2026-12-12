@@ -12,9 +12,17 @@ import qs.theme
 //    hovered → el mouse está sobre el reloj (abre el calendario)
 //    pinned  → clic: el calendario queda fijo hasta otro clic
 //    open    → el calendario está abierto (lo pone quien lo abre)
-//  Con el mouse encima, el calendario abierto o fijo, la fecha
-//  corta pasa a la larga con animación: "Martes, 01 de diciembre"
-//  (horizontal y apilado; en vertical no cambia).
+//  Ajustes (4.20g, settings.json → clock.*):
+//    format       12h | 24h
+//    leadingZero  09:47 (true) o 9:47 (false)
+//    suffix       off | a.m. | am | AM  (solo en 12 h)
+//    showYear     añade el año a la fecha corta y a la larga
+//    longDate     cuándo pasa la fecha corta a la larga:
+//                 hover (mouse encima, calendario abierto o fijo),
+//                 click (solo con el calendario fijo) | never
+//  Las propiedades opt* siguen a Theme; la vista previa del panel
+//  de ajustes las reemplaza con el borrador.
+//  La fecha larga no cambia en vertical.
 // ============================================================
 
 Item {
@@ -24,8 +32,18 @@ Item {
     property bool stacked: false
     property bool pinned: false
     property bool open: false
+
+    // Opciones del reloj (por defecto, las guardadas)
+    property string optFormat: Theme.clockFormat
+    property bool optLeadingZero: Theme.clockLeadingZero
+    property string optSuffix: Theme.clockSuffix
+    property bool optShowYear: Theme.clockShowYear
+    property string optLongDate: Theme.clockLongDate
+
     readonly property bool hovered: area.containsMouse
-    readonly property bool expanded: root.hovered || root.pinned || root.open
+    readonly property bool expanded: root.optLongDate === "hover" ? (root.hovered || root.pinned || root.open)
+    : root.optLongDate === "click" ? root.pinned
+    : false
     readonly property real suffixScale: 0.42
 
     readonly property var daysShort: ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
@@ -40,13 +58,26 @@ Item {
 
     readonly property date now: clock.date
     readonly property int h24: now.getHours()
-    readonly property string hh: String((h24 % 12) === 0 ? 12 : h24 % 12).padStart(2, "0")
+    readonly property string hh: {
+        const h = root.optFormat === "24h" ? root.h24 : ((root.h24 % 12) === 0 ? 12 : root.h24 % 12);
+        return root.optLeadingZero ? String(h).padStart(2, "0") : String(h);
+    }
     readonly property string mm: String(now.getMinutes()).padStart(2, "0")
-    readonly property string suffix: h24 < 12 ? "a.m." : "p.m."
+    readonly property bool showSuffix: root.optFormat !== "24h" && root.optSuffix !== "off"
+    readonly property string suffix: {
+        const pm = root.h24 >= 12;
+        switch (root.optSuffix) {
+            case "am": return pm ? "pm" : "am";
+            case "AM": return pm ? "PM" : "AM";
+            default: return pm ? "p.m." : "a.m.";
+        }
+    }
     readonly property string dayShort: daysShort[now.getDay()]
     readonly property string dateShort: dayShort + " " + now.getDate() + " " + monthsShort[now.getMonth()]
+    + (root.optShowYear ? " " + now.getFullYear() : "")
     readonly property string dateLong: daysLong[now.getDay()] + ", " + String(now.getDate()).padStart(2, "0")
-                                       + " de " + monthsLong[now.getMonth()]
+    + " de " + monthsLong[now.getMonth()]
+    + (root.optShowYear ? " de " + now.getFullYear() : "")
 
     readonly property color numberColor: Theme.clockText
     readonly property color accentColor: Theme.primary
@@ -58,9 +89,9 @@ Item {
     readonly property int stackSuffixSize: Math.max(10, Math.round(stackSize * 0.6))
 
     implicitWidth: mode === "vertical" ? colLayout.implicitWidth
-                 : mode === "stacked" ? stackLayout.implicitWidth : rowLayout.implicitWidth
+    : mode === "stacked" ? stackLayout.implicitWidth : rowLayout.implicitWidth
     implicitHeight: mode === "vertical" ? colLayout.implicitHeight
-                  : mode === "stacked" ? stackLayout.implicitHeight : rowLayout.implicitHeight
+    : mode === "stacked" ? stackLayout.implicitHeight : rowLayout.implicitHeight
 
     scale: area.pressed ? 0.96 : 1.0
     Behavior on scale {
@@ -147,6 +178,7 @@ Item {
             Layout.alignment: Qt.AlignBaseline
         }
         Text {
+            visible: root.showSuffix
             text: root.suffix
             font.family: Theme.font.clock
             font.pixelSize: root.suffixSize
@@ -210,6 +242,7 @@ Item {
                 Layout.alignment: Qt.AlignBaseline
             }
             Text {
+                visible: root.showSuffix
                 text: root.suffix
                 font.family: Theme.font.clock
                 font.pixelSize: root.stackSuffixSize
@@ -253,6 +286,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
         }
         Text {
+            visible: root.showSuffix
             text: root.suffix
             font.family: Theme.font.clock
             font.pixelSize: root.suffixSize

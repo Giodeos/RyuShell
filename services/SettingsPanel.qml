@@ -45,9 +45,18 @@ Singleton {
             "fonts.mode": Theme.font.textMode,
             "fonts.ui": Theme.font.ui,
             "fonts.scale": Math.round(Theme.font.textScale * 100),
-            "fonts.bold": Theme.font.textBold,
-            "fonts.italic": Theme.font.textItalic,
-            "fonts.spacing": Theme.font.textSpacing
+                "fonts.bold": Theme.font.textBold,
+                "fonts.italic": Theme.font.textItalic,
+                "fonts.spacing": Theme.font.textSpacing,
+                "clock.format": Theme.clockFormat,
+                "clock.leadingZero": Theme.clockLeadingZero,
+                "clock.suffix": Theme.clockSuffix,
+                "clock.showYear": Theme.clockShowYear,
+                "clock.longDate": Theme.clockLongDate,
+                "weather.city": Theme.weatherCity,
+                "weather.latitude": Theme.weatherLatitude,
+                "weather.longitude": Theme.weatherLongitude,
+                "weather.timezone": Theme.weatherTimezone
         })[name];
     }
     function stage(name, value) {
@@ -55,6 +64,14 @@ Singleton {
         if (value === root.savedValue(name)) delete next[name];
         else next[name] = value;
         root.draft = next;
+    }
+
+    // Una ciudad del buscador: se guardan sus 4 datos juntos
+    function stageCity(item) {
+        root.stage("weather.city", item.name);
+        root.stage("weather.latitude", item.latitude);
+        root.stage("weather.longitude", item.longitude);
+        root.stage("weather.timezone", item.timezone);
     }
 
     readonly property string motif: root.pick("appearance.motif", Theme.motif)
@@ -72,13 +89,24 @@ Singleton {
     readonly property bool textItalic: root.pick("fonts.italic", Theme.font.textItalic)
     readonly property real textSpacing: root.pick("fonts.spacing", Theme.font.textSpacing)
 
+    readonly property string clockFormat: root.pick("clock.format", Theme.clockFormat)
+    readonly property bool clockLeadingZero: root.pick("clock.leadingZero", Theme.clockLeadingZero)
+    readonly property string clockSuffix: root.pick("clock.suffix", Theme.clockSuffix)
+    readonly property bool clockShowYear: root.pick("clock.showYear", Theme.clockShowYear)
+    readonly property string clockLongDate: root.pick("clock.longDate", Theme.clockLongDate)
+
+    readonly property string weatherCity: root.pick("weather.city", Theme.weatherCity)
+    readonly property real weatherLatitude: root.pick("weather.latitude", Theme.weatherLatitude)
+    readonly property real weatherLongitude: root.pick("weather.longitude", Theme.weatherLongitude)
+    readonly property string weatherTimezone: root.pick("weather.timezone", Theme.weatherTimezone)
+
     readonly property int barOpacitySetting: root.pick("appearance.barOpacity", Theme.barOpacitySetting)
     readonly property int barOpacityPercent: root.barOpacitySetting >= 0
-        ? Math.min(100, root.barOpacitySetting)
-        : (root.surfaceStyle === "modern" ? 95 : (root.surfaceStyle === "transparent" ? 0 : 72))
+    ? Math.min(100, root.barOpacitySetting)
+    : (root.surfaceStyle === "modern" ? 95 : (root.surfaceStyle === "transparent" ? 0 : 72))
     readonly property color barColor: Theme.alpha(
         Qt.tint(Theme.background, Theme.alpha(Theme.primary, root.barTintPercent / 100)),
-        root.barOpacityPercent / 100)
+                                                  root.barOpacityPercent / 100)
 
     function apply() {
         const changes = root.draft;
@@ -101,6 +129,12 @@ Singleton {
             "fonts": {
                 "fonts.mode": "ryu", "fonts.ui": "Space Grotesk", "fonts.scale": 100,
                 "fonts.bold": false, "fonts.italic": false, "fonts.spacing": 0
+            },
+            "clock": {
+                "clock.format": "12h", "clock.leadingZero": true, "clock.suffix": "a.m.",
+                "clock.showYear": false, "clock.longDate": "hover",
+                "weather.city": "Cúcuta", "weather.latitude": 7.90745,
+                "weather.longitude": -72.5049, "weather.timezone": "America/Bogota"
             }
         }[root.section];
         for (const name in factory) root.stage(name, factory[name]);
