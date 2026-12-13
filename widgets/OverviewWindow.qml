@@ -35,6 +35,13 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Overview.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // Desenfoque del fondo detrás del velo (ajuste Desenfoque)
+    BackgroundEffect.blurRegion: root.fade > 0 && Theme.blurStrength > 0 ? veilRegion : null
+    Region {
+        id: veilRegion
+        item: veil
+    }
+
     // Medidas proporcionales a la pantalla
     readonly property real u: Math.min(root.width, root.height) / 1440
     readonly property real pad: 14 * root.u
@@ -63,6 +70,7 @@ PanelWindow {
 
     // ---------- Velo suave: clic fuera cierra ----------
     Rectangle {
+        id: veil
         anchors.fill: parent
         color: Theme.alpha(Theme.background, 0.35)
         opacity: root.fade

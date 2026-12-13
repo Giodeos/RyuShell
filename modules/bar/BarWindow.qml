@@ -46,4 +46,12 @@ PanelWindow {
 
     WlrLayershell.namespace: "dock"
     WlrLayershell.layer: WlrLayer.Top
+
+    // Desenfoque del fondo detrás de la barra (ajuste Desenfoque)
+    BackgroundEffect.blurRegion: Theme.blurStrength > 0 && Theme.surfaceStyle !== "transparent" ? barRegion : null
+    Region {
+        id: barRegion
+        width: win.width
+        height: win.height
+    }
 }

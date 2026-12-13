@@ -20,6 +20,13 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Displays.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // Desenfoque del fondo detrás del velo (ajuste Desenfoque)
+    BackgroundEffect.blurRegion: root.t > 0 && Theme.blurStrength > 0 ? veilRegion : null
+    Region {
+        id: veilRegion
+        item: veil
+    }
+
     // ── Opciones (universales: nombres salen del EDID) ──────────────────
     readonly property var p: Displays.primary
     readonly property var o: Displays.other
@@ -93,6 +100,7 @@ PanelWindow {
 
         // velo
         Rectangle {
+            id: veil
             anchors.fill: parent
             color: Theme.alpha(Theme.background, 0.6)
             opacity: Math.min(1, root.t * 3)

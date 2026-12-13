@@ -44,7 +44,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: Launcher.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // Desenfoque del fondo detrás del velo (KWin 6.7+ y Quickshell 0.3+)
-    BackgroundEffect.blurRegion: Launcher.shown ? blurArea : null
+    BackgroundEffect.blurRegion: Launcher.shown && Theme.blurStrength > 0 ? blurArea : null
     Region {
         id: blurArea
         item: stage

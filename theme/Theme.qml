@@ -48,7 +48,7 @@ Singleton {
                 property int barOpacity: -1                // -1 = la del estilo (%)
                 property int panelOpacity: 97              // opacidad de paneles y menús (%)
                 property bool clockFullColor: false
-                property string blur: "medium"
+                property int blurStrength: 50
                 property string performanceMode: "auto"
                 property string levelBarStyle: "flame"     // flame / pulsar / comet / standard (barras de nivel)
             }
@@ -270,6 +270,7 @@ Singleton {
     readonly property int borderWidth: surfaceStyle === "modern" ? 2 : 1
     readonly property string motif: settings.appearance.motif
     readonly property string levelBarStyle: settings.appearance.levelBarStyle
+    readonly property int blurStrength: settings.appearance.blurStrength
 
     // ---------- Reloj ----------
     readonly property string clockFormat: settings.clock.format          // 12h | 24h

@@ -72,6 +72,17 @@ PanelWindow {
     WlrLayershell.layer: root.kdeOpen ? WlrLayer.Bottom : WlrLayer.Top
     WlrLayershell.keyboardFocus: SettingsPanel.shown && !root.kdeOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // Desenfoque del fondo detrás del panel (ajuste Desenfoque)
+    BackgroundEffect.blurRegion: SettingsPanel.shown && Theme.blurStrength > 0 ? panelRegion : null
+    Region {
+        id: panelRegion
+        x: panel.x
+        y: panel.y
+        width: panel.width
+        height: panel.height
+        radius: panel.radius
+    }
+
     readonly property var sections: [
         { id: "appearance", label: "Apariencia" },
         { id: "bar", label: "Barra" },
@@ -320,6 +331,8 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
+        // Esquinas redondeadas como la esquina interior del marco, para que el velo no asome
+        radius: Theme.radius.xl
         color: Theme.alpha(Theme.shadow, 0.35)
 
         MouseArea {
@@ -434,7 +447,8 @@ PanelWindow {
             id: panel
             anchors.fill: parent
             anchors.margins: Theme.spacing.sm
-            radius: Theme.radius.xl
+            // Concéntrica con la esquina interior del marco: radio del marco menos la separación
+            radius: Math.max(0, Theme.radius.xl - Theme.spacing.sm)
             color: Theme.panelBackground
             border.width: Theme.borderWidth
             border.color: Theme.primary
@@ -603,6 +617,31 @@ PanelWindow {
                             percent: SettingsPanel.panelOpacityPercent
                             // mínimo 40 % para que el panel siempre se lea
                             onPicked: v => SettingsPanel.stage("appearance.panelOpacity", Math.max(40, v))
+                        }
+                        SettingsSlider {
+                            title: "Desenfoque"
+                            percent: SettingsPanel.blurStrength
+                            valueText: SettingsPanel.blurStrength === 0 ? "Apagado" : ""
+                            onPicked: v => SettingsPanel.stage("appearance.blurStrength", v)
+                        }
+                        RyuText {
+                            text: "Barras de nivel"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                        }
+                        Row {
+                            spacing: Theme.spacing.md
+                            Repeater {
+                                model: [{ id: "flame", label: "Llama" }, { id: "pulsar", label: "Pulsar" }, { id: "comet", label: "Cometa" }, { id: "standard", label: "Estándar" }]
+                                SettingsStyleTile {
+                                    required property var modelData
+                                    width: (content.width - 3 * Theme.spacing.md) / 4
+                                    label: modelData.label
+                                    styleId: modelData.id
+                                    active: SettingsPanel.levelBarStyle === modelData.id
+                                    onPicked: SettingsPanel.stage("appearance.levelBarStyle", modelData.id)
+                                }
+                            }
                         }
                     }
 

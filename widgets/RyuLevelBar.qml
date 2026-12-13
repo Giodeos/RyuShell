@@ -69,7 +69,8 @@ Item {
     readonly property real shownValue: Math.max(0, Math.min(1, area.pressed ? root.dragValue : root.value))
 
     // ---------- Estilo activo ----------
-    readonly property string barStyle: Theme.levelBarStyle
+    property string styleOverride: ""
+    readonly property string barStyle: root.styleOverride !== "" ? root.styleOverride : Theme.levelBarStyle
     readonly property bool showFlame: root.flame && root.barStyle !== "standard" && root.barStyle !== "pulsar" && root.barStyle !== "comet"
     readonly property bool showFlare: root.flame && root.barStyle === "pulsar"
     readonly property bool showCurrent: root.flame && root.barStyle === "comet"

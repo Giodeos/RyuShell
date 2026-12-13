@@ -315,6 +315,22 @@ PanelWindow {
 
     WlrLayershell.namespace: "dock"
     WlrLayershell.layer: WlrLayer.Top
+
+    // Desenfoque detrás del marco y la barra, sin el centro (ajuste Desenfoque)
+    BackgroundEffect.blurRegion: Theme.blurStrength > 0 && Theme.surfaceStyle !== "transparent" ? frameRegion : null
+    Region {
+        id: frameRegion
+        width: root.width
+        height: root.height
+        Region {
+            intersection: Intersection.Subtract
+            radius: root.innerRadius
+            x: root.edgeLeft
+            y: root.edgeTop
+            width: root.width - root.edgeLeft - root.edgeRight
+            height: root.height - root.edgeTop - root.edgeBottom
+        }
+    }
     WlrLayershell.keyboardFocus: root.ovShown ? WlrKeyboardFocus.Exclusive : root.menuShown && root.menuTab === "net" ? WlrKeyboardFocus.OnDemand : root.calShown && calPage.wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // ---------- Contorno del hueco interior (con las bolsas) ----------

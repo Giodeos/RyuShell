@@ -40,6 +40,8 @@ Singleton {
             "appearance.barOpacity": Theme.barOpacitySetting,
             "appearance.barTintPercent": Theme.barTintPercent,
             "appearance.panelOpacity": Theme.panelOpacityPercent,
+            "appearance.levelBarStyle": Theme.levelBarStyle,
+            "appearance.blurStrength": Theme.blurStrength,
             "bar.design": Theme.barDesign,
             "bar.position": Theme.barPosition,
             "fonts.mode": Theme.font.textMode,
@@ -79,6 +81,8 @@ Singleton {
     readonly property string matugenScheme: root.pick("appearance.matugenScheme", Theme.matugenScheme)
     readonly property int barTintPercent: root.pick("appearance.barTintPercent", Theme.barTintPercent)
     readonly property int panelOpacityPercent: root.pick("appearance.panelOpacity", Theme.panelOpacityPercent)
+    readonly property string levelBarStyle: root.pick("appearance.levelBarStyle", Theme.levelBarStyle)
+    readonly property int blurStrength: root.pick("appearance.blurStrength", Theme.blurStrength)
     readonly property string design: root.pick("bar.design", Theme.barDesign)
     readonly property string position: root.pick("bar.position", Theme.barPosition)
 
@@ -113,6 +117,8 @@ Singleton {
         if (!Theme.setMany(changes)) return false;
         root.draft = ({});
         if ("appearance.matugenScheme" in changes) Wallpapers.repaint();
+        if ("appearance.blurStrength" in changes && changes["appearance.blurStrength"] > 0)
+            Quickshell.execDetached(["sh", "-c", "kwriteconfig6 --notify --file kwinrc --group Effect-blur --key BlurStrength " + Math.max(1, Math.round(changes["appearance.blurStrength"] * 15 / 100)) + " && qdbus6 org.kde.KWin /KWin reconfigure && qdbus6 org.kde.KWin /Effects reconfigureEffect blur"]);
         return true;
     }
     function discard() { root.draft = ({}); }
@@ -123,7 +129,7 @@ Singleton {
             "appearance": {
                 "appearance.motif": "ryu", "appearance.surfaceStyle": "glass",
                 "appearance.matugenScheme": "vibrant", "appearance.barOpacity": -1,
-                "appearance.barTintPercent": 30, "appearance.panelOpacity": 97
+                "appearance.barTintPercent": 30, "appearance.panelOpacity": 97, "appearance.levelBarStyle": "flame", "appearance.blurStrength": 50
             },
             "bar": { "bar.design": "ryuketsu", "bar.position": "top" },
             "fonts": {

@@ -6,7 +6,7 @@
     "barTintPercent": 30,
     "panelOpacity": 97,
     "clockFullColor": false,
-    "blur": "medium",
+    "blurStrength": 50,
     "performanceMode": "auto",
     "levelBarStyle": "flame"
   },
