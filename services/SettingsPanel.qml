@@ -67,7 +67,9 @@ Singleton {
                 "weather.longitude": Theme.weatherLongitude,
                 "weather.timezone": Theme.weatherTimezone,
                 "notifications.timeout": Theme.notifTimeout,
-                "osd.hideDelay": Theme.osdHideDelay
+                "osd.hideDelay": Theme.osdHideDelay,
+                "desktop.launcherStyle": Launcher.style,
+                "desktop.wallpaperDesign": Wallpapers.design
         })[name];
     }
     function same(a, b) {
@@ -151,6 +153,8 @@ Singleton {
     readonly property string weatherTimezone: root.pick("weather.timezone", Theme.weatherTimezone)
     readonly property int notifTimeout: root.pick("notifications.timeout", Theme.notifTimeout)
     readonly property int osdHideDelay: root.pick("osd.hideDelay", Theme.osdHideDelay)
+    readonly property string launcherStyle: root.pick("desktop.launcherStyle", Launcher.style)
+    readonly property string wallpaperDesign: root.pick("desktop.wallpaperDesign", Wallpapers.design)
 
     readonly property int barOpacitySetting: root.pick("appearance.barOpacity", Theme.barOpacitySetting)
     readonly property int barOpacityPercent: root.barOpacitySetting >= 0
@@ -162,7 +166,11 @@ Singleton {
 
     function apply() {
         const changes = root.draft;
-        if (!Theme.setMany(changes)) return false;
+        const own = {};
+        for (const k in changes) { if (!k.startsWith("desktop.")) own[k] = changes[k]; }
+        if (Object.keys(own).length > 0 && !Theme.setMany(own)) return false;
+        if ("desktop.launcherStyle" in changes) Launcher.setStyle(changes["desktop.launcherStyle"]);
+        if ("desktop.wallpaperDesign" in changes) Wallpapers.setDesign(changes["desktop.wallpaperDesign"]);
         root.draft = ({});
         if ("appearance.matugenScheme" in changes) Wallpapers.repaint();
         if ("appearance.blurStrength" in changes && changes["appearance.blurStrength"] > 0)
@@ -199,6 +207,9 @@ Singleton {
             },
             "windows": {
                 "notifications.timeout": 6, "osd.hideDelay": 2
+            },
+            "desktop": {
+                "desktop.launcherStyle": "rings", "desktop.wallpaperDesign": "hive"
             }
         }[root.section];
         for (const name in factory) root.stage(name, factory[name]);

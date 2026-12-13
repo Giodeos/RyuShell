@@ -139,10 +139,15 @@ Singleton {
         return "rosa";
     }
 
+    function setDesign(id) {
+        if (root.design === id || !root.designs.some(d => d.id === id)) return;
+        root.design = id;
+        root.save("design", id);
+    }
+
     function nextDesign() {
         const at = root.designs.findIndex(d => d.id === root.design);
-        root.design = root.designs[(at + 1) % root.designs.length].id;
-        root.save("design", root.design);
+        root.setDesign(root.designs[(at + 1) % root.designs.length].id);
     }
 
     function setType(type) {

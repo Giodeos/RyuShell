@@ -88,6 +88,7 @@ PanelWindow {
         { id: "bar", label: "Barra" },
         { id: "fonts", label: "Textos" },
         { id: "clock", label: "Tiempo" },
+        { id: "desktop", label: "Escritorio" },
         { id: "windows", label: "Ventanas y avisos" },
         { id: "toggles", label: "Interruptores" },
         { id: "kde", label: "KDE" }
@@ -322,6 +323,7 @@ PanelWindow {
                                  "clock": "• El reloj y la ciudad se aplican con Aplicar; la vista previa de la derecha muestra el reloj.\n"
                                  + "• Para cambiar la ciudad: escribe el nombre, pulsa Enter y elige un resultado; su clima aparece a la derecha antes de aplicar.\n"
                                  + "• La dirección iCal se guarda al instante con su botón Guardar.\n\n",
+                                 "desktop": "• El diseño del lanzador y del selector de fondos se aplica con Aplicar; las fotos de la derecha muestran cómo se ve cada uno.\n• La escala de cada pantalla se cambia en KDE: el botón abre ese módulo.\n\n",
                                  "windows": "• Los botones de animaciones abren el módulo de KDE que corresponde.\n• No molestar actúa al instante; las duraciones se aplican con Aplicar.\n• Con No molestar solo salen las urgentes; el resto queda en el historial de la campana.\n\n",
                                  "general": "Problemas comunes\n"
                                  + "• Vincular un control o audífonos por Bluetooth: pon el dispositivo en modo de emparejar, "
@@ -562,7 +564,7 @@ PanelWindow {
                     id: content
                     y: view.pad
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: (root.section === "fonts" || root.section === "clock" || root.section === "windows") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
+                    width: (root.section === "fonts" || root.section === "clock" || root.section === "windows" || root.section === "desktop") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
                     spacing: Theme.spacing.xl
 
                     // ---------- Vista previa ----------
@@ -1253,12 +1255,141 @@ PanelWindow {
                         }
                     }
 
+                    // ---------- Escritorio ----------
+                    Row {
+                        visible: root.section === "desktop"
+                        width: parent.width
+                        spacing: Theme.spacing.xl
+
+                        Column {
+                            id: desktopControls
+                            width: 560
+                            spacing: Theme.spacing.lg
+                            RyuText {
+                                text: "Lanzador"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsDropdown {
+                                title: "Diseño"
+                                boxWidth: 300
+                                current: SettingsPanel.launcherStyle
+                                options: [{ id: "rings", label: "Anillos" }, { id: "grid", label: "Cuadrícula" }, { id: "wheel", label: "Nodos" }]
+                                onPicked: id => SettingsPanel.stage("desktop.launcherStyle", id)
+                            }
+                            RyuText {
+                                x: 170 + Theme.spacing.xs
+                                width: parent.width - x
+                                wrapMode: Text.WordWrap
+                                text: "Se abre con Super+Space."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+                            Item { width: 1; height: Theme.spacing.xs }
+                            RyuText {
+                                text: "Selector de fondos"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsDropdown {
+                                title: "Diseño"
+                                boxWidth: 300
+                                current: SettingsPanel.wallpaperDesign
+                                options: [{ id: "hive", label: "Colmena" }, { id: "gallery", label: "Galería" }, { id: "slices", label: "Rodajas" }, { id: "film", label: "Cinta de película" }]
+                                onPicked: id => SettingsPanel.stage("desktop.wallpaperDesign", id)
+                            }
+                            RyuText {
+                                x: 170 + Theme.spacing.xs
+                                width: parent.width - x
+                                wrapMode: Text.WordWrap
+                                text: "Se abre con Super+Ctrl+W."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+                            Item { width: 1; height: Theme.spacing.xs }
+                            RyuText {
+                                text: "Pantallas"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsButton {
+                                x: 170
+                                label: "Abrir ajustes de pantallas de KDE"
+                                onClicked: root.openKde("kcm_kscreen", deskSlot)
+                            }
+                            RyuText {
+                                x: 170 + Theme.spacing.xs
+                                width: parent.width - x
+                                wrapMode: Text.WordWrap
+                                text: "La escala de cada monitor se elige en KDE. El botón abre directo ese módulo."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+                        }
+
+                        Item {
+                            id: deskSlot
+                            width: Math.max(480, parent.width - desktopControls.width - parent.spacing)
+                            height: Math.max(desktopControls.height, deskPreviews.height)
+
+                            Column {
+                                id: deskPreviews
+                                width: Math.min(deskSlot.width, 560)
+                                spacing: Theme.spacing.md
+                                RyuText {
+                                    text: "Lanzador"
+                                    color: Theme.surfaceText
+                                    size: Theme.font.md
+                                }
+                                Rectangle {
+                                    width: parent.width
+                                    height: width * 9 / 16
+                                    radius: Theme.radius.lg
+                                    color: Theme.alpha(Theme.primary, 0.06)
+                                    border.width: 1
+                                    border.color: Theme.alpha(Theme.primary, 0.25)
+                                    Image {
+                                        anchors.fill: parent
+                                        anchors.margins: 1
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        source: "file://" + Quickshell.shellDir + "/assets/previews/launcher-" + SettingsPanel.launcherStyle + ".jpg"
+                                    }
+                                }
+                                Item { width: 1; height: Theme.spacing.md }
+                                RyuText {
+                                    text: "Selector de fondos"
+                                    color: Theme.surfaceText
+                                    size: Theme.font.md
+                                }
+                                Rectangle {
+                                    width: parent.width
+                                    height: width * 9 / 16
+                                    radius: Theme.radius.lg
+                                    color: Theme.alpha(Theme.primary, 0.06)
+                                    border.width: 1
+                                    border.color: Theme.alpha(Theme.primary, 0.25)
+                                    Image {
+                                        anchors.fill: parent
+                                        anchors.margins: 1
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        source: "file://" + Quickshell.shellDir + "/assets/previews/wallpaper-" + SettingsPanel.wallpaperDesign + ".jpg"
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     SettingsToggles {
                         visible: root.section === "toggles"
                     }
 
                     RyuText {
-                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles"
+                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles" && root.section !== "desktop"
                         text: "Esta sección llega en un próximo paso."
                         color: Theme.surfaceVariantText
                         size: Theme.font.md
@@ -1292,7 +1423,7 @@ PanelWindow {
             // ---------- Botones ----------
             Item {
                 id: footer
-                readonly property bool saves: root.section === "fonts" || root.section === "appearance" || root.section === "bar" || root.section === "clock" || root.section === "windows"
+                readonly property bool saves: root.section === "fonts" || root.section === "appearance" || root.section === "bar" || root.section === "clock" || root.section === "windows" || root.section === "desktop"
                 x: side.x + side.width + Theme.spacing.lg + 1
                 y: panel.height - height
                 width: panel.width - x
