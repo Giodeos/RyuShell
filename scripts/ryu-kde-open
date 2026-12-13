@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Ryu Shell · abre un módulo de KDE (kcmshell6) en una posición exacta.
+# Ryu Shell · abre un módulo de KDE (kcmshell6) o las Preferencias del sistema
+# completas (módulo "systemsettings") en una posición exacta.
 # Uso: ryu-kde-open X Y ANCHO ALTO modulo [argumentos de kcmshell6]
 # X e Y son coordenadas globales (suma de todos los monitores).
 # Se queda esperando hasta que la ventana de KDE se cierre.
 #
 # Requisito (ya hecho en este equipo): Krohnkite debe dejar flotante la
-# ventana; para eso "org.kde.kcmshell6,kcmshell6" está en ignoreClass de
-# [Script-krohnkite] en ~/.config/kwinrc.
+# ventana; para eso "org.kde.kcmshell6,kcmshell6,org.kde.systemsettings,
+# systemsettings" está en ignoreClass de [Script-krohnkite] en ~/.config/kwinrc.
 
 set -u
 
@@ -25,10 +26,14 @@ esac
 NAME=ryu-kde-pos
 JS=$(mktemp --suffix=.js /tmp/ryu-kde-pos.XXXXXX)
 
-# Script de KWin de un solo uso: coloca toda ventana de kcmshell6
+# Script de KWin de un solo uso: coloca toda ventana de kcmshell6 o de
+# Preferencias del sistema
 cat > "$JS" <<EOF
 function isKcm(w) {
-    return w && (String(w.resourceName) === "kcmshell6" || String(w.resourceClass).indexOf("kcm_") === 0);
+    if (!w) return false;
+    var n = String(w.resourceName);
+    var c = String(w.resourceClass);
+    return n === "kcmshell6" || c.indexOf("kcm_") === 0 || n.indexOf("systemsettings") >= 0 || c.indexOf("systemsettings") >= 0;
 }
 function place(w) {
     if (!isKcm(w)) return;
@@ -40,6 +45,10 @@ function watch(w) {
 }
 workspace.windowAdded.connect(watch);
 workspace.windowList().forEach(watch);
+registerShortcut("RyuKdeEsc", "Ryu: cerrar ajustes de KDE con Esc", "Escape", function () {
+    var w = workspace.activeWindow;
+    if (isKcm(w) && !w.dialog) w.closeWindow();
+});
 EOF
 
 cleanup() {
@@ -56,4 +65,8 @@ if [ -n "$ID" ] && [ "$ID" != "-1" ]; then
     qdbus6 org.kde.KWin /Scripting/Script"$ID" org.kde.kwin.Script.run > /dev/null 2>&1
 fi
 
-kcmshell6 "$@"
+if [ "$1" = "systemsettings" ]; then
+    systemsettings
+else
+    kcmshell6 "$@"
+fi

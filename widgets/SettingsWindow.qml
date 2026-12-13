@@ -91,7 +91,7 @@ PanelWindow {
         { id: "desktop", label: "Escritorio" },
         { id: "windows", label: "Ventanas y avisos" },
         { id: "toggles", label: "Interruptores" },
-        { id: "kde", label: "KDE" }
+        { id: "kde", label: "Preferencias KDE" }
     ]
     readonly property string section: SettingsPanel.section
 
@@ -544,6 +544,25 @@ PanelWindow {
                 color: Theme.alpha(Theme.primary, 0.35)
             }
 
+            Item {
+                id: kdeFull
+                x: side.x + side.width + Theme.spacing.lg + 1 + root.kdeMargin
+                y: 0
+                width: 1
+                height: 1
+            }
+
+            RyuText {
+                visible: root.section === "kde"
+                x: view.x + Theme.spacing.xl
+                y: side.y
+                height: 40
+                text: "Preferencias del sistema"
+                color: Theme.surfaceText
+                size: Theme.font.lg
+                weight: Theme.font.bold
+            }
+
             Flickable {
                 id: view
                 // Margen interno: la zona de contenido recorta lo que sobresale, y sin
@@ -564,7 +583,7 @@ PanelWindow {
                     id: content
                     y: view.pad
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: (root.section === "fonts" || root.section === "clock" || root.section === "windows" || root.section === "desktop") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
+                    width: (root.section === "fonts" || root.section === "clock" || root.section === "windows" || root.section === "desktop" || root.section === "kde") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
                     spacing: Theme.spacing.xl
 
                     // ---------- Vista previa ----------
@@ -1384,12 +1403,32 @@ PanelWindow {
                         }
                     }
 
+                    Column {
+                        visible: root.section === "kde"
+                        width: parent.width
+                        spacing: Theme.spacing.md
+
+                        SettingsButton {
+                            x: 0
+                            label: "Preferencias KDE"
+                            onClicked: root.openKde("systemsettings", kdeFull)
+                        }
+                        RyuText {
+                            x: Theme.spacing.xs
+                            width: parent.width - x
+                            wrapMode: Text.WordWrap
+                            text: "Abre las Preferencias del sistema de KDE en este espacio."
+                            color: Theme.surfaceVariantText
+                            size: Theme.font.sm
+                        }
+                    }
+
                     SettingsToggles {
                         visible: root.section === "toggles"
                     }
 
                     RyuText {
-                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles" && root.section !== "desktop"
+                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles" && root.section !== "desktop" && root.section !== "kde"
                         text: "Esta sección llega en un próximo paso."
                         color: Theme.surfaceVariantText
                         size: Theme.font.md
