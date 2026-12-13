@@ -443,7 +443,12 @@ Item {
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton)
                         root.dive(cell.item, Qt.point(cell.x + cell.width / 2, cell.y + cell.height / 2));
-                    else root.activate(cell.item);
+                    else {
+                        const q = mapToItem(heart, mouse.x, mouse.y);
+                        if (heart.visible && q.x >= -8 && q.x <= heart.width + 8 && q.y >= -8 && q.y <= heart.height + 8)
+                            Launcher.toggleFavorite(cell.item.id);
+                        else root.activate(cell.item);
+                    }
                 }
                 onWheel: wheel => root.turn(wheel.angleDelta.y)
             }
