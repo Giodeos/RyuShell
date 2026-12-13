@@ -37,4 +37,7 @@ ShellRoot {
     DisplaysMenu {}
     // Transición del Modo Gaming (Super+Ctrl+G)
     GamingTransition {}
+
+    // Aviso de control conectado / desconectado
+    ControllerWatcher {}
 }
