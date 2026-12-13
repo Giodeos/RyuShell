@@ -113,6 +113,13 @@ Column {
 
             HoverHandler { id: rowHover }
 
+            // Clic en la fila: abre la app (si es de actualizaciones)
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: String(row.modelData.appName).toLowerCase().indexOf("update") >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: Notifications.openApp(row.modelData.appName)
+            }
+
             Rectangle {
                 width: parent.width
                 height: 1

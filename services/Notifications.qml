@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import Quickshell.Services.SystemTray
 
 // ============================================================
 //  Ryu Shell · Servicio de notificaciones (4.17)
@@ -72,6 +73,21 @@ Singleton {
     // Clic en la campana: fija o suelta el historial
     function toggleHistory() {
         root.historyPinned = !root.historyPinned;
+    }
+
+    // Clic en una notificacion sin accion propia: abre la app (si es de actualizaciones)
+    function openApp(appName) {
+        const n = String(appName).toLowerCase();
+        if (n.indexOf("update") < 0) return false;
+        const list = SystemTray.items.values;
+        for (let i = 0; i < list.length; i++) {
+            const t = (list[i].id + " " + list[i].title + " " + String(list[i].icon)).toLowerCase();
+            if (t.indexOf("update") >= 0) {
+                list[i].activate();
+                return true;
+            }
+        }
+        return false;
     }
 
     function toggleDnd() {

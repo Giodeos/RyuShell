@@ -193,6 +193,7 @@ Item {
                 if (mouse.button === Qt.LeftButton) {
                     const a = root.defaultAction();
                     if (a) root.pendingAction = a;
+                    else if (root.notif) Notifications.openApp(root.notif.appName);
                 }
                 root.close(true);
             }
