@@ -2,16 +2,22 @@ import QtQuick
 import qs.theme
 import qs.widgets
 
-// Porcentaje con la barra de nivel de la shell.
-// Teclado: una sola parada de Tab. ◀ ▶ bajan o suben el valor (keyStep puntos,
+// Valor con la barra de nivel de la shell.
+// Por defecto es un porcentaje 0–100 ("N %"). Con from/to/unit sirve para
+// medidas (p. ej. from 32, to 64, unit " px"): percent pasa a ser el valor real.
+// Teclado: una sola parada de Tab. ◀ ▶ bajan o suben el valor (keyStep unidades,
 // se aplica al borrador de inmediato). ▲ ▼ y Tab los maneja SettingsWindow.
 Item {
     id: root
 
     property string title: ""
-    property int percent: 0
-    property string valueText: ""     // si se indica, reemplaza el "N %"
-    property int keyStep: 4           // cuánto cambia el valor con ◀ ▶
+    property int percent: 0           // valor actual, en las unidades de from..to
+    property int from: 0
+    property int to: 100
+    property string unit: " %"
+    property string valueText: ""     // si se indica, reemplaza el "N unidad"
+    // cuánto cambia el valor con ◀ ▶ (4 puntos en porcentaje; 1 unidad en medidas)
+    property int keyStep: (from === 0 && to === 100) ? 4 : 1
     // Entra en la navegación por teclado del panel
     property bool kbNav: true
     signal picked(int value)
@@ -19,8 +25,8 @@ Item {
     width: parent ? parent.width : 500
     implicitHeight: 34
 
-    Keys.onLeftPressed: root.picked(Math.max(0, root.percent - root.keyStep))
-    Keys.onRightPressed: root.picked(Math.min(100, root.percent + root.keyStep))
+    Keys.onLeftPressed: root.picked(Math.max(root.from, root.percent - root.keyStep))
+    Keys.onRightPressed: root.picked(Math.min(root.to, root.percent + root.keyStep))
 
     RyuText {
         anchors.verticalCenter: parent.verticalCenter
@@ -34,12 +40,12 @@ Item {
         x: 170
         width: root.width - x - 60
         anchors.verticalCenter: parent.verticalCenter
-        value: root.percent / 100
+        value: (root.percent - root.from) / (root.to - root.from)
         wheelEnabled: true
-        onDragged: v => root.picked(Math.round(v * 100))
+        onDragged: v => root.picked(root.from + Math.round(v * (root.to - root.from)))
         onCommitted: v => {
             root.forceActiveFocus();
-            root.picked(Math.round(v * 100));
+            root.picked(root.from + Math.round(v * (root.to - root.from)));
         }
     }
 
@@ -57,7 +63,7 @@ Item {
     RyuText {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        text: root.valueText !== "" ? root.valueText : Math.round(bar.shownValue * 100) + " %"
+        text: root.valueText !== "" ? root.valueText : Math.round(root.from + bar.shownValue * (root.to - root.from)) + root.unit
         color: Theme.surfaceVariantText
         size: Theme.font.sm
     }

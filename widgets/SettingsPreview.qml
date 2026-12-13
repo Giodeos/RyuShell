@@ -25,8 +25,11 @@ Item {
     readonly property int line: SettingsPanel.surfaceStyle === "modern" ? 2 : 1
 
     readonly property bool vertical: position === "left" || position === "right"
-    readonly property int thick: Theme.size.barHeight
-    readonly property int gap: Theme.size.barGap
+    readonly property int thick: SettingsPanel.barHeight
+    readonly property int gap: SettingsPanel.barGap
+    // Escritorios de la primera pantalla (con una sola, los de "Cuántos se ven")
+    readonly property int deskCount: SettingsPanel.wsScreens.length > 1
+        ? SettingsPanel.wsCount(SettingsPanel.wsScreens[0]) : SettingsPanel.wsAlwaysVisible
 
     clip: true
 
@@ -61,7 +64,7 @@ Item {
             visible: root.design === "ryuketsu"
             preferredRendererType: Shape.CurveRenderer
 
-            readonly property int t: Theme.size.frame
+            readonly property int t: SettingsPanel.frameThickness
             readonly property real l: root.position === "left" ? root.thick : t
             readonly property real r: width - (root.position === "right" ? root.thick : t)
             readonly property real u: root.position === "top" ? root.thick : t
@@ -127,16 +130,17 @@ Item {
                 Grid {
                     id: icons
                     anchors.centerIn: parent
-                    columns: root.vertical ? 1 : 5
+                    columns: root.vertical ? 1 : root.deskCount
                     spacing: Theme.spacing.sm
                     horizontalItemAlignment: Grid.AlignHCenter
                     verticalItemAlignment: Grid.AlignVCenter
 
                     Repeater {
-                        model: 5
+                        model: root.deskCount
                         WorkspaceIcon {
                             required property int index
                             number: index + 1
+                            size: SettingsPanel.motifIconSize
                             motif: SettingsPanel.motif
                             role: index === 1 ? "active" : (index < 1 ? "before" : "after")
                             occupied: index < 3
@@ -197,12 +201,12 @@ Item {
                             text: String.fromCodePoint(modelData)
                             color: Theme.primary
                             font.family: Theme.font.icons
-                            font.pixelSize: Theme.size.systemIcon - 4
+                            font.pixelSize: SettingsPanel.systemIconSize - 4
                         }
                     }
                     Image {
-                        width: Theme.size.systemIcon
-                        height: Theme.size.systemIcon
+                        width: SettingsPanel.systemIconSize
+                        height: SettingsPanel.systemIconSize
                         sourceSize.width: 75
                         sourceSize.height: 75
                         source: "file://" + Quickshell.shellDir + "/assets/logo/ryu-logo.png"

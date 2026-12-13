@@ -603,16 +603,6 @@ PanelWindow {
                             onPicked: id => SettingsPanel.stage("appearance.matugenScheme", id)
                         }
                         SettingsSlider {
-                            title: "Opacidad de la barra"
-                            percent: SettingsPanel.barOpacityPercent
-                            onPicked: v => SettingsPanel.stage("appearance.barOpacity", v)
-                        }
-                        SettingsSlider {
-                            title: "Tinte de la barra"
-                            percent: SettingsPanel.barTintPercent
-                            onPicked: v => SettingsPanel.stage("appearance.barTintPercent", v)
-                        }
-                        SettingsSlider {
                             title: "Opacidad de paneles"
                             percent: SettingsPanel.panelOpacityPercent
                             // mínimo 40 % para que el panel siempre se lea
@@ -689,6 +679,96 @@ PanelWindow {
                                     active: SettingsPanel.position === modelData.id
                                     onPicked: SettingsPanel.stage("bar.position", modelData.id)
                                 }
+                            }
+                        }
+
+                        RyuText {
+                            text: "Color"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                        }
+                        SettingsSlider {
+                            title: "Opacidad"
+                            percent: SettingsPanel.barOpacityPercent
+                            valueText: SettingsPanel.barOpacitySetting < 0 ? "Estilo" : ""
+                            onPicked: v => SettingsPanel.stage("appearance.barOpacity", v)
+                        }
+                        SettingsSlider {
+                            title: "Tinte"
+                            percent: SettingsPanel.barTintPercent
+                            onPicked: v => SettingsPanel.stage("appearance.barTintPercent", v)
+                        }
+
+                        RyuText {
+                            text: "Medidas"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                        }
+                        SettingsSlider {
+                            title: "Altura"
+                            from: 32
+                            to: 64
+                            unit: " px"
+                            percent: SettingsPanel.barHeight
+                            onPicked: v => SettingsPanel.stage("bar.height", v)
+                        }
+                        SettingsSlider {
+                            title: "Íconos del motivo"
+                            from: 16
+                            to: 40
+                            unit: " px"
+                            percent: SettingsPanel.motifIconSize
+                            onPicked: v => SettingsPanel.stage("bar.motifIconSize", v)
+                        }
+                        SettingsSlider {
+                            title: "Íconos del sistema"
+                            from: 16
+                            to: 40
+                            unit: " px"
+                            percent: SettingsPanel.systemIconSize
+                            onPicked: v => SettingsPanel.stage("bar.systemIconSize", v)
+                        }
+                        SettingsSlider {
+                            title: "Grosor del marco"
+                            from: 2
+                            to: 12
+                            unit: " px"
+                            percent: SettingsPanel.frameThickness
+                            onPicked: v => SettingsPanel.stage("bar.frameThickness", v)
+                        }
+                        SettingsSlider {
+                            title: "Separación"
+                            from: 0
+                            to: 24
+                            unit: " px"
+                            percent: SettingsPanel.barGap
+                            onPicked: v => SettingsPanel.stage("bar.gap", v)
+                        }
+
+                        RyuText {
+                            text: "Escritorios"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                        }
+                        SettingsSlider {
+                            visible: SettingsPanel.wsScreens.length <= 1
+                            title: "Cuántos se ven"
+                            from: 1
+                            to: 10
+                            unit: ""
+                            percent: SettingsPanel.wsAlwaysVisible
+                            onPicked: v => SettingsPanel.stage("workspaces.alwaysVisible", v)
+                        }
+                        Repeater {
+                            model: SettingsPanel.wsScreens.length > 1 ? SettingsPanel.wsScreens : []
+                            SettingsSlider {
+                                required property var modelData
+                                title: modelData
+                                from: 1
+                                to: 10
+                                unit: ""
+                                percent: SettingsPanel.wsCount(modelData)
+                                onPicked: v => SettingsPanel.stageWsCount(modelData, v)
                             }
                         }
                     }

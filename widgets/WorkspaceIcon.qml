@@ -29,7 +29,7 @@ Item {
     property string motif: Theme.motif
     readonly property bool glyphMotif: root.motif === "pacman" || root.motif === "dragon"
 
-    readonly property int size: Theme.size.motifIcon
+    property int size: Theme.size.motifIcon
     // Proporción ancho/alto de la cabeza, leída del propio SVG
     readonly property real headRatio: {
         const m = root.headTemplate.match(/viewBox="0 0 ([0-9.]+) ([0-9.]+)"/);

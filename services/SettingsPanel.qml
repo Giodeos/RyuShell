@@ -44,6 +44,13 @@ Singleton {
             "appearance.blurStrength": Theme.blurStrength,
             "bar.design": Theme.barDesign,
             "bar.position": Theme.barPosition,
+            "bar.height": Theme.size.barHeight,
+            "bar.motifIconSize": Theme.size.motifIcon,
+            "bar.systemIconSize": Theme.size.systemIcon,
+            "bar.frameThickness": Theme.size.frame,
+            "bar.gap": Theme.size.barGap,
+            "workspaces.alwaysVisible": Theme.wsAlwaysVisible,
+            "workspaces.screenRanges": Theme.wsScreenRanges,
             "fonts.mode": Theme.font.textMode,
             "fonts.ui": Theme.font.ui,
             "fonts.scale": Math.round(Theme.font.textScale * 100),
@@ -61,9 +68,12 @@ Singleton {
                 "weather.timezone": Theme.weatherTimezone
         })[name];
     }
+    function same(a, b) {
+        return (typeof a === "object" && a !== null) ? JSON.stringify(a) === JSON.stringify(b) : a === b;
+    }
     function stage(name, value) {
         const next = Object.assign({}, root.draft);
-        if (value === root.savedValue(name)) delete next[name];
+        if (root.same(value, root.savedValue(name))) delete next[name];
         else next[name] = value;
         root.draft = next;
     }
@@ -85,6 +95,40 @@ Singleton {
     readonly property int blurStrength: root.pick("appearance.blurStrength", Theme.blurStrength)
     readonly property string design: root.pick("bar.design", Theme.barDesign)
     readonly property string position: root.pick("bar.position", Theme.barPosition)
+    readonly property int barHeight: root.pick("bar.height", Theme.size.barHeight)
+    readonly property int motifIconSize: root.pick("bar.motifIconSize", Theme.size.motifIcon)
+    readonly property int systemIconSize: root.pick("bar.systemIconSize", Theme.size.systemIcon)
+    readonly property int frameThickness: root.pick("bar.frameThickness", Theme.size.frame)
+    readonly property int barGap: root.pick("bar.gap", Theme.size.barGap)
+    readonly property int wsAlwaysVisible: root.pick("workspaces.alwaysVisible", Theme.wsAlwaysVisible)
+    readonly property var wsScreenRanges: root.pick("workspaces.screenRanges", Theme.wsScreenRanges)
+
+    // Pantallas conectadas, en el orden en que empiezan sus escritorios
+    readonly property var wsScreens: {
+        const ranges = root.wsScreenRanges || ({});
+        const list = [];
+        for (let i = 0; i < Quickshell.screens.length; i++) {
+            const n = Quickshell.screens[i].name;
+            list.push({ name: n, start: ranges[n] ? ranges[n][0] : 1000 + i });
+        }
+        list.sort((a, b) => a.start - b.start);
+        return list.map(o => o.name);
+    }
+    function wsCount(name) {
+        const r = root.wsScreenRanges && root.wsScreenRanges[name];
+        return r ? r[1] - r[0] + 1 : root.wsAlwaysVisible;
+    }
+    // Cambia cuántos escritorios tiene una pantalla; los rangos se encadenan
+    function stageWsCount(name, n) {
+        const ranges = Object.assign({}, root.wsScreenRanges);
+        let start = 1;
+        for (const s of root.wsScreens) {
+            const c = s === name ? n : root.wsCount(s);
+            ranges[s] = [start, start + c - 1];
+            start += c;
+        }
+        root.stage("workspaces.screenRanges", ranges);
+    }
 
     readonly property string textMode: root.pick("fonts.mode", Theme.font.textMode)
     readonly property string textFamily: root.pick("fonts.ui", Theme.font.ui)
@@ -128,10 +172,17 @@ Singleton {
         const factory = {
             "appearance": {
                 "appearance.motif": "ryu", "appearance.surfaceStyle": "glass",
-                "appearance.matugenScheme": "vibrant", "appearance.barOpacity": -1,
-                "appearance.barTintPercent": 30, "appearance.panelOpacity": 97, "appearance.levelBarStyle": "flame", "appearance.blurStrength": 50
+                "appearance.matugenScheme": "vibrant",
+                "appearance.panelOpacity": 97, "appearance.levelBarStyle": "flame", "appearance.blurStrength": 50
             },
-            "bar": { "bar.design": "ryuketsu", "bar.position": "top" },
+            "bar": {
+                "bar.design": "ryuketsu", "bar.position": "top",
+                "appearance.barOpacity": -1, "appearance.barTintPercent": 30,
+                "bar.height": 45, "bar.motifIconSize": 26, "bar.systemIconSize": 25,
+                "bar.frameThickness": 6, "bar.gap": 8,
+                "workspaces.alwaysVisible": 5,
+                "workspaces.screenRanges": { "DP-3": [1, 5], "HDMI-A-1": [6, 10] }
+            },
             "fonts": {
                 "fonts.mode": "ryu", "fonts.ui": "Space Grotesk", "fonts.scale": 100,
                 "fonts.bold": false, "fonts.italic": false, "fonts.spacing": 0
