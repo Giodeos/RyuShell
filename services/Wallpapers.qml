@@ -158,8 +158,15 @@ Singleton {
         root.save("favorites", root.favorites.join("\n"));
     }
 
+    FileView {
+        path: root.stateDir + "/favoriteonly"
+        printErrors: false
+        onLoaded: root.favoriteOnly = text().trim() === "1"
+    }
+
     function toggleFavoriteOnly() {
         root.favoriteOnly = !root.favoriteOnly;
+        root.save("favoriteonly", root.favoriteOnly ? "1" : "0");
     }
 
     function toggleRecent() {
