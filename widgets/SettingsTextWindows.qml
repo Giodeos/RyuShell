@@ -66,6 +66,7 @@ Column {
             zoom: root.miniScale
             targetHeight: calWin.height
             SistemaPage {
+                countsAsMenu: false
                 width: root.menuWidth
                 fakeApps: [
                     { name: "Firefox", cpu: "0,4%", ram: "412 MiB" },
@@ -97,6 +98,7 @@ Column {
             zoom: root.miniScale
             targetHeight: calWin.height
             SonidoPage {
+                countsAsMenu: false
                 width: root.menuWidth
                 fakeSinks: [
                     { description: "Altavoces integrados" },

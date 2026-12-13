@@ -16,6 +16,8 @@ Item {
     property string current: ""
     // Modo interruptor: solo Enter o Espacio aplican
     property bool enterToggles: false
+    // Ancho total del grupo de botones (0 = cada botón mide lo de su texto)
+    property int groupWidth: 0
     // Entra en la navegación por teclado del panel
     // (en modo interruptor entran los botones, no la fila)
     property bool kbNav: !root.enterToggles
@@ -65,7 +67,7 @@ Item {
                 // Modo interruptor: cada botón es una parada del teclado
                 property bool kbNav: root.enterToggles
 
-                width: label.implicitWidth + 28
+                width: root.groupWidth > 0 ? Math.floor((root.groupWidth - (root.options.length - 1) * Theme.spacing.sm) / root.options.length) : label.implicitWidth + 28
                 height: 34
                 radius: Theme.radius.md
                 color: chip.active ? Theme.primary

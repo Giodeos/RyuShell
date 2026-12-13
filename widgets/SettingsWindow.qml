@@ -88,7 +88,7 @@ PanelWindow {
         { id: "bar", label: "Barra" },
         { id: "fonts", label: "Textos" },
         { id: "clock", label: "Tiempo" },
-        { id: "windows", label: "Ventanas" },
+        { id: "windows", label: "Ventanas y avisos" },
         { id: "toggles", label: "Interruptores" },
         { id: "kde", label: "KDE" }
     ]
@@ -322,6 +322,7 @@ PanelWindow {
                                  "clock": "• El reloj y la ciudad se aplican con Aplicar; la vista previa de la derecha muestra el reloj.\n"
                                  + "• Para cambiar la ciudad: escribe el nombre, pulsa Enter y elige un resultado; su clima aparece a la derecha antes de aplicar.\n"
                                  + "• La dirección iCal se guarda al instante con su botón Guardar.\n\n",
+                                 "windows": "• Los botones de animaciones abren el módulo de KDE que corresponde.\n• No molestar actúa al instante; las duraciones se aplican con Aplicar.\n• Con No molestar solo salen las urgentes; el resto queda en el historial de la campana.\n\n",
                                  "general": "Problemas comunes\n"
                                  + "• Vincular un control o audífonos por Bluetooth: pon el dispositivo en modo de emparejar, "
                                  + "señala el ícono de Bluetooth de la barra, pulsa Buscar y luego Emparejar.\n"
@@ -561,7 +562,7 @@ PanelWindow {
                     id: content
                     y: view.pad
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: (root.section === "fonts" || root.section === "clock") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
+                    width: (root.section === "fonts" || root.section === "clock" || root.section === "windows") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
                     spacing: Theme.spacing.xl
 
                     // ---------- Vista previa ----------
@@ -1136,12 +1137,128 @@ PanelWindow {
                         }
                     }
 
+                    // ---------- Ventanas y avisos ----------
+                    Row {
+                        visible: root.section === "windows"
+                        width: parent.width
+                        spacing: Theme.spacing.xl
+
+                        Column {
+                            id: windowControls
+                            width: 560
+                            spacing: Theme.spacing.lg
+
+                            // ----- Animaciones (las maneja KDE) -----
+                            RyuText {
+                                text: "Animaciones"
+                                height: 38
+                                verticalAlignment: Text.AlignVCenter
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsButton {
+                                x: 170
+                                label: "Efectos de escritorio"
+                                width: speedBtn.width
+                                onClicked: root.openKde("kcm_kwin_effects", windowSlot)
+                            }
+                            SettingsButton {
+                                x: 170
+                                id: speedBtn
+                                label: "Velocidad de animaciones"
+                                onClicked: root.openKde("kcm_animations", windowSlot)
+                            }
+                            RyuText {
+                                x: 170
+                                width: parent.width - 170
+                                wrapMode: Text.WordWrap
+                                text: "Abrir, cerrar y minimizar ventanas se elige en KDE. Cada botón abre directo ese módulo."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+
+                            Item { width: 1; height: Theme.spacing.xs }
+
+                            // ----- Notificaciones -----
+                            RyuText {
+                                text: "Notificaciones"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsChips {
+                                enterToggles: true
+                                title: "No molestar"
+                                groupWidth: speedBtn.width
+                                options: [{ id: "off", label: "Apagado" }, { id: "on", label: "Encendido" }]
+                                current: Notifications.dnd ? "on" : "off"
+                                onPicked: choice => Notifications.setDnd(choice === "on")
+                            }
+                            RyuText {
+                                x: 170 + Theme.spacing.xs
+                                width: parent.width - x
+                                wrapMode: Text.WordWrap
+                                text: "Sin globos salvo los urgentes; todo queda en el historial. Actúa al instante."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+                            SettingsDropdown {
+                                title: "Duración del globo"
+                                boxWidth: speedBtn.width
+                                current: String(SettingsPanel.notifTimeout)
+                                options: [{ id: "3", label: "3 s" }, { id: "5", label: "5 s" }, { id: "6", label: "6 s" }, { id: "8", label: "8 s" }, { id: "10", label: "10 s" }, { id: "15", label: "15 s" }]
+                                onPicked: id => SettingsPanel.stage("notifications.timeout", parseInt(id))
+                            }
+                            RyuText {
+                                x: 170 + Theme.spacing.xs
+                                width: parent.width - x
+                                wrapMode: Text.WordWrap
+                                text: "Las urgentes se quedan hasta que las cierres."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+
+                            Item { width: 1; height: Theme.spacing.xs }
+
+                            // ----- Avisos de volumen y brillo -----
+                            RyuText {
+                                text: "Avisos de volumen y brillo"
+                                color: Theme.surfaceText
+                                size: Theme.font.lg
+                                weight: Theme.font.bold
+                            }
+                            SettingsDropdown {
+                                title: "Duración"
+                                boxWidth: speedBtn.width
+                                current: String(SettingsPanel.osdHideDelay)
+                                options: [{ id: "1", label: "1 s" }, { id: "2", label: "2 s" }, { id: "3", label: "3 s" }, { id: "4", label: "4 s" }, { id: "5", label: "5 s" }]
+                                onPicked: id => SettingsPanel.stage("osd.hideDelay", parseInt(id))
+                            }
+                            RyuText {
+                                x: 170 + Theme.spacing.xs
+                                width: parent.width - x
+                                wrapMode: Text.WordWrap
+                                text: "Cuánto tiempo se queda el aviso al cambiar el volumen, el micrófono o el brillo."
+                                color: Theme.surfaceVariantText
+                                size: Theme.font.sm
+                            }
+                        }
+
+                        Item {
+                            id: windowSlot
+                            // Espacio reservado a la derecha: ahí se abre la ventana de KDE
+                            width: Math.max(480, parent.width - windowControls.width - parent.spacing)
+                            height: windowControls.height
+                        }
+                    }
+
                     SettingsToggles {
                         visible: root.section === "toggles"
                     }
 
                     RyuText {
-                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "toggles"
+                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles"
                         text: "Esta sección llega en un próximo paso."
                         color: Theme.surfaceVariantText
                         size: Theme.font.md
@@ -1175,7 +1292,7 @@ PanelWindow {
             // ---------- Botones ----------
             Item {
                 id: footer
-                readonly property bool saves: root.section === "fonts" || root.section === "appearance" || root.section === "bar" || root.section === "clock"
+                readonly property bool saves: root.section === "fonts" || root.section === "appearance" || root.section === "bar" || root.section === "clock" || root.section === "windows"
                 x: side.x + side.width + Theme.spacing.lg + 1
                 y: panel.height - height
                 width: panel.width - x

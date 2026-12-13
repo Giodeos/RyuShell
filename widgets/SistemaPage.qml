@@ -44,8 +44,10 @@ Column {
 
     // ---------- Activar las lecturas solo mientras se ve ----------
     // (y mientras se ve, no sale el aviso en pantalla)
-    Component.onCompleted: { SystemStats.users++; Osd.menuUsers++; }
-    Component.onDestruction: { SystemStats.users--; Osd.menuUsers--; }
+    // La vista previa de Ajustes lo apaga para no contar como menú abierto
+    property bool countsAsMenu: true
+    Component.onCompleted: { if (countsAsMenu) { SystemStats.users++; Osd.menuUsers++; } }
+    Component.onDestruction: { if (countsAsMenu) { SystemStats.users--; Osd.menuUsers--; } }
 
     // ---------- Marca del disco (primera palabra del modelo) ----------
     FileView {

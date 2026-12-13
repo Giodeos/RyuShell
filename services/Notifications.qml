@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
 import Quickshell.Services.SystemTray
+import qs.theme
 
 // ============================================================
 //  Ryu Shell · Servicio de notificaciones (4.17)
@@ -33,13 +34,13 @@ Singleton {
     id: root
 
     // ---------- Ajustes ----------
-    readonly property int timeout: 6000          // ms en pantalla (las urgentes se quedan)
+    readonly property int timeout: Theme.notifTimeout * 1000          // ms en pantalla (las urgentes se quedan)
     readonly property int cardWidth: 320
     readonly property string screenName: "DP-3"  // monitor KTC
     readonly property int historyMax: 50
 
     // ---------- Estado ----------
-    property bool dnd: false
+    property bool dnd: Theme.notifDnd
     property bool unread: false
     property var history: []
 
@@ -90,8 +91,15 @@ Singleton {
         return false;
     }
 
+    // Lo que el usuario elige se recuerda al reiniciar. El Modo Gaming cambia
+    // dnd por su cuenta y eso no se guarda.
+    function setDnd(on) {
+        root.dnd = on;
+        Theme.setMany({ "notifications.dnd": on });
+    }
+
     function toggleDnd() {
-        root.dnd = !root.dnd;
+        root.setDnd(!root.dnd);
     }
 
     function clearHistory() {

@@ -28,8 +28,10 @@ Column {
     property var fakeSinks: []
 
     // Mientras esta pestaña está abierta no sale el aviso en pantalla
-    Component.onCompleted: Osd.menuUsers++
-    Component.onDestruction: Osd.menuUsers--
+    // La vista previa de Ajustes lo apaga para no contar como menú abierto
+    property bool countsAsMenu: true
+    Component.onCompleted: { if (countsAsMenu) Osd.menuUsers++; }
+    Component.onDestruction: { if (countsAsMenu) Osd.menuUsers--; }
 
     // ---------- Nodos de PipeWire ----------
     readonly property PwNode sink: Pipewire.defaultAudioSink

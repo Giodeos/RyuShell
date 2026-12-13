@@ -81,6 +81,15 @@ Singleton {
                 property string timezone: "America/Bogota"
             }
 
+            property JsonObject notifications: JsonObject {
+                property int timeout: 6                // segundos que dura el globo
+                property bool dnd: false               // No molestar (se recuerda al reiniciar)
+            }
+
+            property JsonObject osd: JsonObject {
+                property int hideDelay: 2              // segundos que dura el aviso de volumen y brillo
+            }
+
             property JsonObject bar: JsonObject {
                 property string design: "ryuketsu"            // ryuketsu | nagare | shima | tama
                 property string position: "top"            // top | bottom | left | right
@@ -284,6 +293,11 @@ Singleton {
     readonly property real weatherLatitude: settings.weather.latitude
     readonly property real weatherLongitude: settings.weather.longitude
     readonly property string weatherTimezone: settings.weather.timezone
+
+    // ---------- Avisos ----------
+    readonly property int notifTimeout: settings.notifications.timeout
+    readonly property bool notifDnd: settings.notifications.dnd
+    readonly property int osdHideDelay: settings.osd.hideDelay
 
     // ---------- Barra: diseño y posición ----------
     // ryuketsu = Ryūketsu, nagare = Nagare,

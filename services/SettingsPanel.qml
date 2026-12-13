@@ -65,7 +65,9 @@ Singleton {
                 "weather.city": Theme.weatherCity,
                 "weather.latitude": Theme.weatherLatitude,
                 "weather.longitude": Theme.weatherLongitude,
-                "weather.timezone": Theme.weatherTimezone
+                "weather.timezone": Theme.weatherTimezone,
+                "notifications.timeout": Theme.notifTimeout,
+                "osd.hideDelay": Theme.osdHideDelay
         })[name];
     }
     function same(a, b) {
@@ -147,6 +149,8 @@ Singleton {
     readonly property real weatherLatitude: root.pick("weather.latitude", Theme.weatherLatitude)
     readonly property real weatherLongitude: root.pick("weather.longitude", Theme.weatherLongitude)
     readonly property string weatherTimezone: root.pick("weather.timezone", Theme.weatherTimezone)
+    readonly property int notifTimeout: root.pick("notifications.timeout", Theme.notifTimeout)
+    readonly property int osdHideDelay: root.pick("osd.hideDelay", Theme.osdHideDelay)
 
     readonly property int barOpacitySetting: root.pick("appearance.barOpacity", Theme.barOpacitySetting)
     readonly property int barOpacityPercent: root.barOpacitySetting >= 0
@@ -192,6 +196,9 @@ Singleton {
                 "clock.showYear": false, "clock.longDate": "hover",
                 "weather.city": "Cúcuta", "weather.latitude": 7.90745,
                 "weather.longitude": -72.5049, "weather.timezone": "America/Bogota"
+            },
+            "windows": {
+                "notifications.timeout": 6, "osd.hideDelay": 2
             }
         }[root.section];
         for (const name in factory) root.stage(name, factory[name]);

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import qs.theme
 
 // ============================================================
 //  Ryu Shell · Avisos en pantalla (OSD) · estado
@@ -59,7 +60,7 @@ Singleton {
     property bool ready: false
 
     readonly property bool inside: root.hovered || root.edgeHovered
-    readonly property int hideDelay: 2000
+    readonly property int hideDelay: Theme.osdHideDelay * 1000
     readonly property int leaveDelay: 350
 
     Timer {

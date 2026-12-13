@@ -61,5 +61,7 @@
   "monitors": {
     "DP-3": { "scale": 1.0 },
     "HDMI-A-1": { "scale": 1.25 }
-  }
+  },
+  "notifications": { "timeout": 6, "dnd": false },
+  "osd": { "hideDelay": 2 }
 }
