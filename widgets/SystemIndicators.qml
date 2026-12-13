@@ -276,6 +276,21 @@ Grid {
 
             MouseArea {
                 id: bellMouse
+
+                // Aro visible mientras el panel esta fijo (clic en la campana)
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    radius: Math.min(width, height) / 2
+                    color: Theme.alpha(Theme.primary, 0.18)
+                    border.width: 1
+                    border.color: Theme.primary
+                    opacity: Notifications.historyPinned ? 1 : 0
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: Theme.anim.fast }
+                    }
+                }
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
