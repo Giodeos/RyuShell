@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""ryu-keybinds: atajos de Ryu Shell desde un solo archivo (kde/keybinds.conf).
+
+  ryu-keybinds check     revisa el archivo (formato y teclas repetidas)
+  ryu-keybinds apply     aplica el archivo a KDE
+  ryu-keybinds list      muestra los atajos (con --json, para el visor)
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(os.environ.get("RYU_ROOT", str(Path.home() / "RyuShell")))
+CONF = Path(os.environ.get("RYU_KEYBINDS", str(ROOT / "kde" / "keybinds.conf")))
+HOME = Path.home()
+APPS = HOME / ".local/share/applications"
+QS = f"qs -p {ROOT} ipc call"
+BUS = ["busctl", "--user", "call", "org.kde.kglobalaccel", "/kglobalaccel",
+       "org.kde.KGlobalAccel"]
+
+MODS = {"super": 0x10000000, "ctrl": 0x04000000, "shift": 0x02000000, "alt": 0x08000000}
+ORDER = ["super", "ctrl", "alt", "shift"]
+ALIAS_MOD = {"meta": "super", "control": "ctrl"}
+ALIAS_KEY = {"esc": "escape", "enter": "return", "pgdown": "pgdn",
+             "pageup": "pgup", "pagedown": "pgdn"}
+NAMED = {
+    "space": 0x20, "escape": 0x01000000, "tab": 0x01000001, "backtab": 0x01000002,
+    "backspace": 0x01000003, "return": 0x01000004, "insert": 0x01000006,
+    "delete": 0x01000007, "print": 0x01000009, "home": 0x01000010, "end": 0x01000011,
+    "left": 0x01000012, "up": 0x01000013, "right": 0x01000014, "down": 0x01000015,
+    "pgup": 0x01000016, "pgdn": 0x01000017,
+    "home page": 0x01000090, "search": 0x01000092, "browser": 0x010000d5,
+}
+SHIFT_SYM = dict(zip("1234567890", '!"#$%&/()='))
+BAD = set(",;_?=°|\\`~")
+KINDS = {"kwin", "kde", "app", "ryu", "cmd", "hw", "nota", "quitar", "limpiar"}
+BIND = {"kwin", "kde", "app", "ryu", "cmd"}
+
+
+# ---------------------------------------------------------------- teclas
+def parse_key(text):
+    parts = text.strip().split("+")
+    mods = set()
+    for p in parts[:-1]:
+        m = p.strip().lower()
+        m = ALIAS_MOD.get(m, m)
+        if m not in MODS:
+            return None
+        mods.add(m)
+    key = parts[-1].strip().lower()
+    return mods, ALIAS_KEY.get(key, key)
+
+
+def norm(text):
+    p = parse_key(text)
+    if not p:
+        return text.lower()
+    mods, key = p
+    return "+".join([m for m in ORDER if m in mods] + [key])
+
+
+def qt_codes(text):
+    p = parse_key(text)
+    if not p:
+        raise ValueError(f"tecla no reconocida: {text}")
+    mods, key = p
+    base = sum(MODS[m] for m in mods)
+    if key in NAMED:
+        k = NAMED[key]
+    elif re.fullmatch(r"f([1-9]|[12]\d|3[0-5])", key):
+        k = 0x01000030 + int(key[1:]) - 1
+    elif len(key) == 1 and key.isalnum():
+        k = ord(key.upper())
+    else:
+        raise ValueError(f"tecla no reconocida: {text}")
+    codes = [base | k]
+    if "shift" in mods and key in SHIFT_SYM:
+        codes.append((base & ~MODS["shift"]) | ord(SHIFT_SYM[key]))
+    return codes
+
+
+# --------------------------------------------------------------- archivo
+def load():
+    entries, aliases, errors = [], {}, []
+    group = ""
+    for n, raw in enumerate(CONF.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("#"):
+            m = re.match(r"^#\s*=+\s*([^=\s][^=]*?)\s*=+\s*$", line)
+            if m:
+                group = m.group(1)
+            continue
+        if line.startswith("@tecla"):
+            m = re.match(r"^@tecla\s+(.+?)\s+=\s+(.+)$", line)
+            if m:
+                aliases[m.group(1).lower()] = m.group(2).strip()
+            else:
+                errors.append(f"línea {n}: @tecla mal escrita")
+            continue
+        parts = [p.strip() for p in line.split(" | ", 3)]
+        if len(parts) != 4 or ":" not in parts[3]:
+            errors.append(f"línea {n}: deben ser 4 campos (TECLA | FUNCIÓN | DESCRIPCIÓN | TIPO:ACCIÓN)")
+            continue
+        kind, arg = parts[3].split(":", 1)
+        if kind not in KINDS:
+            errors.append(f"línea {n}: tipo desconocido «{kind}»")
+            continue
+        keys = [] if parts[0] == "-" else parts[0].split()
+        entries.append(dict(n=n, keys=keys, name=parts[1], desc=parts[2],
+                            kind=kind, arg=arg.strip(), group=group))
+    return entries, aliases, errors
+
+
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def desktop_exists(f):
+    dirs = ["/usr/share/applications", "/usr/share/kglobalaccel", "/var/lib/flatpak/exports/share/applications",
+            str(HOME / ".local/share/flatpak/exports/share/applications"), str(APPS)]
+    return any(os.path.exists(os.path.join(d, f)) for d in dirs)
+
+
+def check(entries, aliases, errors):
+    seen, slugs = {}, {}
+    for e in entries:
+        tag = f"línea {e['n']} ({e['name']})"
+        for k in e["keys"]:
+            if any(c in BAD for c in k):
+                errors.append(f"{tag}: tecla con carácter especial: {k}")
+        if e["kind"] not in BIND:
+            continue
+        if not e["keys"]:
+            errors.append(f"{tag}: no tiene tecla")
+        for k in e["keys"]:
+            real = aliases.get(k.lower(), k)
+            try:
+                qt_codes(real)
+            except ValueError as x:
+                errors.append(f"{tag}: {x}")
+                continue
+            c = norm(real)
+            if c in seen:
+                errors.append(f"{tag}: la tecla {k} ya la usa «{seen[c]}»")
+            else:
+                seen[c] = e["name"]
+        if e["kind"] in ("ryu", "cmd"):
+            s = slug(e["name"])
+            if s in slugs:
+                errors.append(f"{tag}: el nombre se repite con «{slugs[s]}»")
+            slugs[s] = e["name"]
+        if e["kind"] == "app":
+            f = e["arg"].partition("/")[0]
+            if not desktop_exists(f):
+                print(f"⚠ {tag}: no encuentro {f} (¿está instalada la app?)")
+    return errors
+
+
+# ------------------------------------------------------------------ KDE
+def dbus(method, sig, *args):
+    r = subprocess.run(BUS + [method, sig] + [str(a) for a in args],
+                       capture_output=True, text=True)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def read_rc():
+    comp_f, act_f = {}, {}
+    p = HOME / ".config/kglobalshortcutsrc"
+    if not p.exists():
+        return comp_f, act_f
+    comp = None
+    for line in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if line.startswith("["):
+            names = re.findall(r"\[([^\]]*)\]", line)
+            if names and names[0] == "services" and len(names) == 2:
+                comp = names[1]
+            elif len(names) == 1:
+                comp = names[0]
+            else:
+                comp = None
+            continue
+        if comp is None or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        if k == "_k_friendly_name":
+            comp_f[comp] = v
+        else:
+            parts = v.split(",")
+            if len(parts) >= 3 and parts[-1]:
+                act_f[(comp, k)] = parts[-1]
+    return comp_f, act_f
+
+
+def target(e):
+    k, a = e["kind"], e["arg"]
+    if k == "kwin":
+        return "kwin", a
+    if k in ("kde", "quitar"):
+        comp, _, act = a.partition("/")
+        return comp, act
+    if k == "app":
+        comp, _, act = a.partition("/")
+        return comp, act or "_launch"
+    if k in ("ryu", "cmd"):
+        return f"net.local.ryu-{slug(e['name'])}.desktop", "_launch"
+    return None
+
+
+def write_desktop(e, comp):
+    if e["kind"] == "ryu":
+        cmd = f"{QS} {e['arg']}"
+    else:
+        cmd = e["arg"].replace("~/", str(HOME) + "/")
+    cmd = cmd.replace("%", "%%")
+    APPS.mkdir(parents=True, exist_ok=True)
+    (APPS / comp).write_text(
+        "[Desktop Entry]\nType=Application\n"
+        f"Name=Ryu - {e['name']}\nExec={cmd}\nNoDisplay=true\nStartupNotify=false\n"
+        "X-KDE-GlobalAccel-CommandShortcut=true\n", encoding="utf-8")
+
+
+def apply(entries, aliases):
+    comp_f, act_f = read_rc()
+    tg = []
+    for e in entries:
+        t = target(e)
+        if t:
+            tg.append((e,) + t)
+
+    def names(e, comp, act):
+        if e["kind"] in ("app", "ryu", "cmd"):
+            return e["name"], e["name"]
+        return comp_f.get(comp, comp), act_f.get((comp, act), act)
+
+    for e in entries:
+        if e["kind"] == "limpiar":
+            dbus("unregister", "ss", e["arg"], "_launch")
+            f = APPS / e["arg"]
+            if f.exists():
+                f.unlink()
+            print(f"🗑  orden vieja quitada: {e['arg']}")
+
+    for e, comp, act in tg:
+        if e["kind"] in ("ryu", "cmd"):
+            dbus("unregister", "ss", comp, act)
+            write_desktop(e, comp)
+    subprocess.run(["kbuildsycoca6"], capture_output=True)
+    for e, comp, act in tg:
+        if e["kind"] in ("app", "ryu", "cmd"):
+            cf, af = names(e, comp, act)
+            dbus("doRegister", "as", 4, comp, act, cf, af)
+
+    for e, comp, act in tg:
+        cf, af = names(e, comp, act)
+        dbus("setShortcut", "asaiu", 4, comp, act, cf, af, 0, 2)
+
+    good = bad = 0
+    for e, comp, act in tg:
+        if e["kind"] == "quitar":
+            print(f"➖ quitado: {comp}/{act}")
+            continue
+        codes = []
+        for k in e["keys"]:
+            for c in qt_codes(aliases.get(k.lower(), k)):
+                if c not in codes:
+                    codes.append(c)
+        cf, af = names(e, comp, act)
+        ok, out = dbus("setShortcut", "asaiu", 4, comp, act, cf, af,
+                       len(codes), *codes, 6)
+        n = int(out.split()[1]) if ok and out.startswith("ai") else -1
+        if n > 0:
+            good += 1
+            print(f"✔ {' / '.join(e['keys'])} → {e['name']}")
+        else:
+            bad += 1
+            print(f"✘ {' / '.join(e['keys'])} → {e['name']}  ({out or 'KDE no la aceptó'})")
+    print(f"\nListo: {good} aplicados, {bad} con problema.")
+
+
+# ----------------------------------------------------------------- lista
+def show(entries, as_json):
+    rows = [e for e in entries if e["kind"] not in ("quitar", "limpiar")]
+    if as_json:
+        data = [dict(keys=e["keys"], name=e["name"], desc=e["desc"], group=e["group"],
+                     kind=e["kind"], note=e["arg"] if e["kind"] in ("hw", "nota") else "")
+                for e in rows]
+        print(json.dumps(data, ensure_ascii=False, indent=1))
+        return
+    grp = None
+    for e in rows:
+        if e["group"] != grp:
+            grp = e["group"]
+            print(f"\n== {grp} ==")
+        print(f"{' / '.join(e['keys'])} • {e['name']} • {e['desc']}")
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd not in ("check", "apply", "list"):
+        print(__doc__)
+        sys.exit(1)
+    if not CONF.exists():
+        print(f"No encuentro {CONF}")
+        sys.exit(1)
+    entries, aliases, errors = load()
+    if cmd == "list":
+        show(entries, "--json" in sys.argv)
+        return
+    errors = check(entries, aliases, errors)
+    if errors:
+        print("Problemas encontrados:")
+        for x in errors:
+            print("  ✘", x)
+        sys.exit(1)
+    if cmd == "check":
+        total = sum(1 for e in entries if e["kind"] in BIND)
+        print(f"✔ Archivo correcto: {len(entries)} líneas, {total} atajos aplicables, sin teclas repetidas.")
+        return
+    apply(entries, aliases)
+
+
+if __name__ == "__main__":
+    main()

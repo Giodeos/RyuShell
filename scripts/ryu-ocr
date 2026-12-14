@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+f=/tmp/ryu-ocr.png
+rm -f "$f"
+spectacle -r -b -n -o "$f" || exit 1
+[ -s "$f" ] || exit 1
+tesseract "$f" - -l spa+eng 2>/dev/null | wl-copy
+notify-send "OCR" "Texto copiado al portapapeles"
+rm -f "$f"

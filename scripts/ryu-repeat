@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+cur=$(playerctl -p spotify loop)
+case "$cur" in None) n=Playlist;; Playlist) n=Track;; *) n=None;; esac
+playerctl -p spotify loop "$n"
