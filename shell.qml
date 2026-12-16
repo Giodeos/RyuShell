@@ -27,6 +27,9 @@ ShellRoot {
     // Lanzador de apps (Super+Space)
     LauncherWindow {}
 
+    // Visor de atajos (Super+K)
+    KeybindsWindow {}
+
     // Overview de escritorios (Super+Tab)
     OverviewWindow {}
 
