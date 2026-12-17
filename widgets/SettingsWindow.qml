@@ -91,6 +91,7 @@ PanelWindow {
         { id: "desktop", label: "Escritorio" },
         { id: "windows", label: "Ventanas y avisos" },
         { id: "toggles", label: "Interruptores" },
+        { id: "gaming", label: "Modo Gaming" },
         { id: "kde", label: "Preferencias KDE" }
     ]
     readonly property string section: SettingsPanel.section
@@ -325,6 +326,7 @@ PanelWindow {
                                  + "• La dirección iCal se guarda al instante con su botón Guardar.\n\n",
                                  "desktop": "• El diseño del lanzador y del selector de fondos se aplica con Aplicar; las fotos de la derecha muestran cómo se ve cada uno.\n• La escala de cada pantalla se cambia en KDE: el botón abre ese módulo.\n\n",
                                  "windows": "• Los botones de animaciones abren el módulo de KDE que corresponde.\n• No molestar actúa al instante; las duraciones se aplican con Aplicar.\n• Con No molestar solo salen las urgentes; el resto queda en el historial de la campana.\n\n",
+                                 "gaming": "• Aquí todo se guarda al instante.\n• Olvidar un control hace que se vuelva a preguntar al conectarlo.\n\n",
                                  "general": "Problemas comunes\n"
                                  + "• Vincular un control o audífonos por Bluetooth: pon el dispositivo en modo de emparejar, "
                                  + "señala el ícono de Bluetooth de la barra, pulsa Buscar y luego Emparejar.\n"
@@ -1427,8 +1429,12 @@ PanelWindow {
                         visible: root.section === "toggles"
                     }
 
+                    SettingsGaming {
+                        visible: root.section === "gaming"
+                    }
+
                     RyuText {
-                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles" && root.section !== "desktop" && root.section !== "kde"
+                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles" && root.section !== "desktop" && root.section !== "kde" && root.section !== "gaming"
                         text: "Esta sección llega en un próximo paso."
                         color: Theme.surfaceVariantText
                         size: Theme.font.md

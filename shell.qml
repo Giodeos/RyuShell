@@ -43,4 +43,5 @@ ShellRoot {
 
     // Aviso de control conectado / desconectado
     ControllerWatcher {}
+    GamingPromptWindow {}
 }

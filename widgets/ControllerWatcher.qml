@@ -1,49 +1,154 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services
 
 // ============================================================
-//  Ryu Shell · Aviso de control conectado / desconectado (5.1)
-//  Escucha los eventos del sistema (udev) y, cuando el control
-//  se enciende o se apaga, envia una notificacion normal: sale
-//  como globo y queda en el historial.
-//  Solo avisa de dispositivos cuyo nombre contenga "x-box 360".
-//  Lee las propiedades ACTION, DEVPATH y NAME de cada evento.
+//  Ryu Shell · Controles y Modo Gaming (5.1 y 4.21b)
+//  Escucha los eventos del sistema (udev) y detecta cualquier
+//  control (ID_INPUT_JOYSTICK). Ignora los virtuales.
+//  Conectar: avisa y, si el control es de Modo Gaming, lo activa.
+//  Desconectar: pregunta «¿Salir o seguir?».
+//  Al activarse el modo (como sea) abre el lanzador elegido.
 // ============================================================
 
 Scope {
     id: root
 
-    readonly property string filtro: "x-box 360"
+    property var event: ({})            // propiedades del evento en curso
+    property var connected: ({})        // ruta -> id de los controles encendidos
+    property double blockedUntil: 0     // espera tras salir a mano
+    property bool leavingByControl: false
+    property string opened: ""          // lanzador que se abrió
 
-    property string accion: ""
-    property bool esEntrada: false
+    // Se leen desde el arranque para tener los ajustes cargados
+    readonly property var remembered: GameSettings.controllers
 
-    function aviso(titulo, nombre) {
-        Quickshell.execDetached(["notify-send", "-a", "Control", "-i", "input-gaming", titulo, nombre]);
+    readonly property string script: Quickshell.shellPath("sistema/gaming/ryu-lanzador.sh")
+
+    function notice(title, name) {
+        Quickshell.execDetached(["notify-send", "-a", "Control", "-i", "input-gaming", title, name]);
     }
 
-    function linea(texto) {
-        if (texto.startsWith("ACTION=")) {
-            root.accion = texto.substring(7);
-        } else if (texto.startsWith("DEVPATH=")) {
-            const ruta = texto.substring(8);
-            const ultimo = ruta.substring(ruta.lastIndexOf("/") + 1);
-            root.esEntrada = ultimo.startsWith("input");
-        } else if (texto.startsWith("NAME=") && root.esEntrada) {
-            const nombre = texto.substring(5).replace(/"/g, "");
-            root.esEntrada = false;
-            if (nombre.toLowerCase().indexOf(root.filtro) < 0) return;
-            if (root.accion === "add") root.aviso("Control conectado", nombre);
-            else if (root.accion === "remove") root.aviso("Control desconectado", nombre);
+    // ---------- Lanzador ----------
+    // Solo se abre si no hay un juego abierto
+    function openLauncher() {
+        if (GameSettings.launcher === "none") return;
+        root.opened = GameSettings.launcher;
+        Quickshell.execDetached(["sh", "-c", "[ \"$(bash \"$1\" juego)\" = no ] && bash \"$1\" abrir \"$2\"",
+                                "sh", root.script, root.opened]);
+    }
+
+    function closeLauncher() {
+        if (root.opened !== "")
+            Quickshell.execDetached(["bash", root.script, "cerrar", root.opened]);
+    }
+
+    // ---------- Reglas ----------
+    function activate() {
+        if (!GamingMode.active && Date.now() >= root.blockedUntil)
+            GamingMode.change(true);
+    }
+
+    function plugged(path, id, name) {
+        root.connected[path] = id;
+        root.notice("Control conectado", name);
+
+        // Volvió a tiempo: se queda en el modo
+        if (GamingPrompts.kind === "exit")
+            GamingPrompts.cancel();
+        if (GamingMode.active)
+            return;
+
+        const known = root.remembered[id];
+        if (known === undefined)
+            GamingPrompts.askControl(id, name);
+        else if (known.use)
+            root.activate();
+    }
+
+    function unplugged(path, id, name) {
+        delete root.connected[path];
+        root.notice("Control desconectado", name);
+
+        if (GamingPrompts.kind === "control" && GamingPrompts.padId === id)
+            GamingPrompts.cancel();
+
+        const another = Object.values(root.connected).some(o => root.remembered[o]?.use);
+        if (GamingMode.active && root.remembered[id]?.use && !another)
+            GamingPrompts.askExit();
+    }
+
+    Connections {
+        target: GamingPrompts
+
+        function onControlReady(id) {
+            if (GamingMode.active) root.openLauncher();
+            else if (id !== "") root.activate();
         }
+
+        function onExitAnswered(leave) {
+            if (!leave || !GamingMode.active) return;
+            root.leavingByControl = true;
+            root.closeLauncher();
+            GamingMode.change(false);
+        }
+    }
+
+    Connections {
+        target: GamingMode
+
+        function onActiveChanged() {
+            if (GamingMode.active) {
+                if (GameSettings.asked) root.openLauncher();
+                else GamingPrompts.askLauncher();
+                return;
+            }
+            // Salida a mano: conectar no reactiva el modo por un rato
+            if (!root.leavingByControl)
+                root.blockedUntil = Date.now() + GameSettings.waitMinutes * 60000;
+            root.leavingByControl = false;
+        }
+    }
+
+    // ---------- Eventos del sistema ----------
+    function flush() {
+        const e = root.event;
+        root.event = ({});
+        const path = e.DEVPATH ?? "";
+        // Solo el dispositivo principal (inputNN) de un control real
+        if (e.ID_INPUT_JOYSTICK !== "1" || !/\/input\d+$/.test(path)) return;
+        if (path.startsWith("/devices/virtual/input/")) return;
+
+        const name = (e.NAME ?? "Control").replace(/"/g, "");
+        const id = e.ID_VENDOR_ID ? e.ID_VENDOR_ID + ":" + e.ID_MODEL_ID : name;
+        if (e.ACTION === "add") root.plugged(path, id, name);
+        else if (e.ACTION === "remove") root.unplugged(path, id, name);
+    }
+
+    function line(text) {
+        const i = text.indexOf("=");
+        if (text.startsWith("ACTION=")) root.flush();
+        if (i < 0) {
+            root.flush();
+            return;
+        }
+        root.event[text.substring(0, i)] = text.substring(i + 1);
+        last.restart();
+    }
+
+    // El último evento de una tanda no tiene otro detrás
+    Timer {
+        id: last
+        interval: 200
+        onTriggered: root.flush()
     }
 
     Process {
         running: true
         command: ["setpriv", "--pdeathsig", "TERM", "stdbuf", "-oL", "udevadm", "monitor", "--udev", "--subsystem-match=input", "--property"]
         stdout: SplitParser {
-            onRead: data => root.linea(data)
+            onRead: data => root.line(data)
         }
     }
 }
