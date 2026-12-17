@@ -723,7 +723,7 @@ PanelWindow {
                 size: root.layout.sizes[1]
                 compact: root.layout.sizes[1] < 100
                 center: sky.middle
-                hub: root.layout.hubs[1]
+                hub: root.layout.hubs[1] || Qt.point(0, 0)
                 origin: level0.currentSpot
                 originSize: level0.size
                 current: root.shownIndex(1)
@@ -743,7 +743,7 @@ PanelWindow {
                 size: root.layout.sizes[2]
                 compact: root.layout.sizes[2] < 100
                 center: sky.middle
-                hub: root.layout.hubs[2]
+                hub: root.layout.hubs[2] || Qt.point(0, 0)
                 origin: level1.currentSpot
                 originSize: level1.size
                 current: root.shownIndex(2)
@@ -763,7 +763,7 @@ PanelWindow {
                 size: root.layout.sizes[3]
                 compact: root.layout.sizes[3] < 100
                 center: sky.middle
-                hub: root.layout.hubs[3]
+                hub: root.layout.hubs[3] || Qt.point(0, 0)
                 origin: level2.currentSpot
                 originSize: level2.size
                 current: root.shownIndex(3)
