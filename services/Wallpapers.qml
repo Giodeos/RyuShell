@@ -175,8 +175,15 @@ Singleton {
         root.save("favoriteonly", root.favoriteOnly ? "1" : "0");
     }
 
+    FileView {
+        path: root.stateDir + "/recentonly"
+        printErrors: false
+        onLoaded: root.recentOnly = text().trim() === "1"
+    }
+
     function toggleRecent() {
         root.recentOnly = !root.recentOnly;
+        root.save("recentonly", root.recentOnly ? "1" : "0");
     }
 
     function toggleColor(id) {
