@@ -38,6 +38,8 @@ BarWindow {
             x: bar.vertical ? Math.round((body.width - width) / 2) : body.margin
             y: bar.vertical ? body.margin : Math.round((body.height - height) / 2)
 
+            LauncherButton {}
+
             Workspaces {
                 screenName: bar.modelData.name
                 vertical: bar.vertical

@@ -37,6 +37,8 @@ BarWindow {
         BarSection {
             vertical: bar.vertical
 
+            LauncherButton {}
+
             Workspaces {
                 screenName: bar.modelData.name
                 vertical: bar.vertical

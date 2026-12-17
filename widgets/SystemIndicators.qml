@@ -63,6 +63,7 @@ Grid {
     readonly property bool iconsHovered: root.hoveredKey !== ""
 
     readonly property Item logoItem: logo
+    readonly property Item powerItem: power
 
     // Final de la campana (sin el corrimiento), medido dentro de los indicadores
     readonly property real leadEnd: root.vertical ? lead.y + bell.y + bell.height
@@ -479,6 +480,34 @@ Grid {
                 font.weight: Theme.font.bold
                 color: mouseBat.shownColor
             }
+        }
+    }
+
+    // ---------- Apagado (respaldo de Super+X) ----------
+    Item {
+        id: power
+        width: root.boxSize
+        height: root.boxSize
+
+        Text {
+            anchors.centerIn: parent
+            text: String.fromCodePoint(0xF0425)
+            font.family: Theme.font.icons
+            font.pixelSize: Theme.size.systemIcon
+            color: Theme.primary
+            scale: powerMouse.pressed ? 0.88 : (powerMouse.containsMouse ? 1.1 : 1.0)
+
+            Behavior on scale {
+                NumberAnimation { duration: Theme.anim.fast; easing.type: Theme.anim.easing }
+            }
+        }
+
+        MouseArea {
+            id: powerMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Power.toggle()
         }
     }
 

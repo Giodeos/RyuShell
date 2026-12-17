@@ -226,8 +226,8 @@ PanelWindow {
 
     // Inicio del logo, medido a lo largo de la barra
     readonly property real logoStart: root.vertical
-        ? endSection.y + indicators.y + indicators.logoItem.y
-        : endSection.x + indicators.x + indicators.logoItem.x
+        ? endSection.y + indicators.y + indicators.powerItem.y
+        : endSection.x + indicators.x + indicators.powerItem.x
 
     readonly property real tabsLength: root.vertical ? tabs.implicitHeight : tabs.implicitWidth
     readonly property real menuEnd: root.logoStart - root.logoGap
@@ -484,6 +484,8 @@ PanelWindow {
 
             x: root.vertical ? Math.round((barArea.width - width) / 2) : root.margin
             y: root.vertical ? root.margin : Math.round((barArea.height - height) / 2)
+
+            LauncherButton {}
 
             Workspaces {
                 screenName: root.modelData.name

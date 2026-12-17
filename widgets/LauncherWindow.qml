@@ -552,93 +552,23 @@ PanelWindow {
                 anchors.centerIn: parent
                 spacing: 14 * root.u
 
-                // Anillos: un centro y seis puntos alrededor
-                Item {
-                    width: 30 * root.u
-                    height: width
-                    opacity: Launcher.style === "rings" ? 1 : 0.35
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 8 * root.u
+                Repeater {
+                    model: ["rings", "grid", "wheel"]
+
+                    LauncherIcon {
+                        id: option
+                        required property string modelData
+                        width: 30 * root.u
                         height: width
-                        radius: width / 2
+                        style: option.modelData
                         color: Theme.clockText
-                    }
-                    Repeater {
-                        model: 6
-                        Rectangle {
-                            required property int index
-                            width: 5 * root.u
-                            height: width
-                            radius: width / 2
-                            color: Theme.clockText
-                            x: 15 * root.u + 11 * root.u * Math.cos(Math.PI / 3 * index - Math.PI / 2) - width / 2
-                            y: 15 * root.u + 11 * root.u * Math.sin(Math.PI / 3 * index - Math.PI / 2) - height / 2
-                        }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        onClicked: Launcher.setStyle("rings")
-                    }
-                }
+                        opacity: Launcher.style === option.modelData ? 1 : 0.35
 
-                // Cuadrícula: cuatro cuadritos
-                Item {
-                    width: 30 * root.u
-                    height: width
-                    opacity: Launcher.style === "grid" ? 1 : 0.35
-                    Grid {
-                        anchors.centerIn: parent
-                        columns: 2
-                        spacing: 4 * root.u
-                        Repeater {
-                            model: 4
-                            Rectangle {
-                                width: 9 * root.u
-                                height: width
-                                radius: 2
-                                color: "transparent"
-                                border.color: Theme.clockText
-                                border.width: 1.5
-                            }
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            onClicked: Launcher.setStyle(option.modelData)
                         }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        onClicked: Launcher.setStyle("grid")
-                    }
-                }
-
-                // Rueda: un hexágono
-                Item {
-                    width: 30 * root.u
-                    height: width
-                    opacity: Launcher.style === "wheel" ? 1 : 0.35
-                    Shape {
-                        anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            strokeColor: Theme.clockText
-                            strokeWidth: 1.6
-                            fillColor: "transparent"
-                            PathPolyline {
-                                path: {
-                                    const c = 15 * root.u, r = 12 * root.u, pts = [];
-                                    for (let k = 0; k <= 6; k++) {
-                                        const a = Math.PI / 3 * k + Math.PI / 6;
-                                        pts.push(Qt.point(c + r * Math.cos(a), c + r * Math.sin(a)));
-                                    }
-                                    return pts;
-                                }
-                            }
-                        }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        onClicked: Launcher.setStyle("wheel")
                     }
                 }
             }
