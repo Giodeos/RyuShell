@@ -324,7 +324,7 @@ PanelWindow {
     }
 
     WlrLayershell.namespace: "dock"
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: root.progress > 0 || root.calProgress > 0 || root.playerProgress > 0 || root.ovProgress > 0 || root.notifProgress > 0 || root.osdProgress > 0 ? WlrLayer.Top : WlrLayer.Bottom
 
     // Desenfoque detrás del marco y la barra, sin el centro (ajuste Desenfoque)
     BackgroundEffect.blurRegion: Theme.blurStrength > 0 && Theme.surfaceStyle !== "transparent" ? frameRegion : null
