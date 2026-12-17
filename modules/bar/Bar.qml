@@ -41,7 +41,7 @@ Scope {
     // ---------- Ryūketsu + sus cuatro franjas de reserva ----------
     // El borde con la barra reserva su alto; los otros, el grosor del marco.
     function edgeSize(edge) {
-        return Theme.barPosition === edge ? Theme.size.barHeight : Theme.size.frame;
+        return Theme.barPosition === edge && !BarPanels.barHidden ? Theme.size.barHeight : Theme.size.frame;
     }
 
     LazyLoader {
@@ -98,7 +98,7 @@ Scope {
 
     // Reserva de espacio de las flotantes: separación + alto de la barra
     LazyLoader {
-        active: root.floating && !root.gaming
+        active: root.floating && !root.gaming && !BarPanels.barHidden
         Exclusion {
             screen: root.modelData
             edge: Theme.barPosition

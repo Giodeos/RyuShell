@@ -64,7 +64,7 @@ PanelWindow {
     // ---------- Medidas (salen del tema) ----------
     readonly property string pos: Theme.barPosition
     readonly property bool vertical: Theme.barVertical
-    readonly property int barSize: Theme.size.barHeight
+    readonly property int barSize: BarPanels.barHidden ? root.thin : Theme.size.barHeight
     readonly property int thin: Theme.size.frame
     readonly property int innerRadius: Theme.radius.xl
     readonly property int margin: Theme.spacing.lg
@@ -82,7 +82,17 @@ PanelWindow {
         NumberAnimation { duration: Theme.anim.slow; easing.type: Theme.anim.easing }
     }
 
-    readonly property bool menuWanted: !root.ovShown && (zoneHover.hovered || drawerHover.hovered)
+    // Panel abierto con el teclado (solo en el monitor del mouse)
+    readonly property string keyTab: BarPanels.screenName === root.modelData.name ? BarPanels.tab : ""
+    onKeyTabChanged: if (root.keyTab !== "") root.openMenu(root.keyTab)
+    Connections {
+        target: root
+        function onMenuShownChanged() {
+            if (!root.menuShown && root.keyTab !== "") BarPanels.close();
+        }
+    }
+    readonly property bool menuWanted: !root.ovShown
+        && (zoneHover.hovered || drawerHover.hovered || root.keyTab !== "")
 
     function openMenu(key) {
         if (root.ovShown) return;
@@ -460,6 +470,8 @@ PanelWindow {
     // ---------- Barra (zona que recibe clics) ----------
     Item {
         id: barArea
+        opacity: BarPanels.barHidden ? 0 : 1
+        enabled: !BarPanels.barHidden
         x: root.pos === "right" ? frame.width - root.barSize : 0
         y: root.pos === "bottom" ? frame.height - root.barSize : 0
         width: root.vertical ? root.barSize : frame.width

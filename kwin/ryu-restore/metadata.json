@@ -1,0 +1,12 @@
+{
+  "KPackageStructure": "KWin/Script",
+  "KPlugin": {
+    "Id": "ryu-restore",
+    "Name": "Ryu - Restaurar minimizada",
+    "Description": "Restaura la ultima ventana minimizada",
+    "Version": "1.0",
+    "License": "GPL"
+  },
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js"
+}

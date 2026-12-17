@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.theme
+import qs.services
 import qs.widgets
 
 // ============================================================
@@ -20,9 +21,9 @@ BarWindow {
     fullLength: true
 
     mask: Region {
-        Region { item: startIsland }
-        Region { item: centerIsland }
-        Region { item: endIsland }
+        Region { item: BarPanels.barHidden ? null : startIsland }
+        Region { item: BarPanels.barHidden ? null : centerIsland }
+        Region { item: BarPanels.barHidden ? null : endIsland }
     }
 
     // ---------- Isla de inicio: escritorios ----------

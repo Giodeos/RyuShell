@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.theme
+import qs.services
 
 // ============================================================
 //  Ryu Shell · Panel del sistema (diseños flotantes Nagare, Shima, Tama)
@@ -26,6 +27,11 @@ HoverPopup {
     property int contentWidth: 340
 
     wantsKeyboard: root.tab === "net"
+
+    // Panel abierto con el teclado (solo en el monitor del mouse)
+    readonly property string keyTab: BarPanels.screenName === root.barWindow.screen.name ? BarPanels.tab : ""
+    pinned: root.keyTab !== ""
+    onKeyTabChanged: if (root.keyTab !== "") root.tab = root.keyTab
 
     onTabChanged: if (root.shown) root.reform()
 

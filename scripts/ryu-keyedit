@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""ryu-keyedit: motor del gestor de atajos (usa ryu-keybinds; todo responde en JSON).
+
+  ryu-keyedit actions            acciones disponibles y grupos
+  ryu-keyedit entries            atajos del archivo, con su número de línea
+  ryu-keyedit who TECLA [N]      quién usa una tecla y sugerencias libres
+  ryu-keyedit save 'JSON'        crea (n=null) o edita (n=línea) y aplica
+  ryu-keyedit delete N           elimina la línea N y aplica
+"""
+import contextlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader("ryukb", str(Path(__file__).resolve().parent / "ryu-keybinds"))
+kb = module_from_spec(spec_from_loader("ryukb", _loader))
+_loader.exec_module(kb)
+
+RC = kb.HOME / ".config/kglobalshortcutsrc"
+BACKUP = kb.HOME / ".cache/ryu-keybinds.conf.bak"
+QT_NAMES = {"del": "delete", "ins": "insert", "pgdown": "pgdn"}
+EDITABLE = ("kwin", "kde", "app", "ryu", "cmd")
+
+
+# ------------------------------------------------------------- lectura
+def rc_actions():
+    """Lo que KDE tiene registrado: (componente, acción, nombre, teclas)."""
+    out, comp, service = [], None, False
+    if not RC.exists():
+        return out
+    for line in RC.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if line.startswith("["):
+            names = re.findall(r"\[([^\]]*)\]", line)
+            service = len(names) == 2 and names[0] == "services"
+            comp = names[1] if service else (names[0] if len(names) == 1 else None)
+            continue
+        if comp is None or "=" not in line:
+            continue
+        act, value = line.split("=", 1)
+        if act == "_k_friendly_name":
+            continue
+        parts = value.split(",")
+        active = value if service else parts[0]
+        name = parts[-1] if not service and len(parts) >= 3 and parts[-1] else act
+        keys = [k for k in active.split("\\t") if k and k != "none"]
+        out.append((comp, act, name, keys))
+    return out
+
+
+def canon(key, aliases):
+    k = aliases.get(key.lower(), key)
+    p = kb.parse_key(k)
+    if not p:
+        return k.lower()
+    return kb.norm("+".join(sorted(p[0]) + [QT_NAMES.get(p[1], p[1])]))
+
+
+def targets(entries):
+    return {kb.target(e) for e in entries if kb.target(e)}
+
+
+def owners(key, entries, aliases, skip=None):
+    c = canon(key, aliases)
+    found = []
+    for e in entries:
+        if e["n"] != skip and e["kind"] in EDITABLE + ("hw",):
+            if any(canon(k, aliases) == c for k in e["keys"]):
+                found.append(dict(source="archivo", n=e["n"], name=e["name"], kind=e["kind"]))
+    mine = targets(entries)
+    for comp, act, name, keys in rc_actions():
+        if (comp, act) not in mine and any(canon(k, aliases) == c for k in keys):
+            found.append(dict(source="kde", comp=comp, act=act, name=name, keys=keys))
+    return found
+
+
+def valid_key(key, aliases):
+    """Devuelve el motivo si la tecla no sirve, o cadena vacía."""
+    real = aliases.get(key.lower(), key)
+    if any(c in kb.BAD for c in key):
+        return "tiene un carácter especial"
+    try:
+        kb.qt_codes(real)
+    except ValueError:
+        return "tecla no reconocida"
+    mods, k = kb.parse_key(real)
+    if not mods - {"shift"} and len(k) == 1:
+        return "necesita Super, Ctrl o Alt"
+    return ""
+
+
+def suggestions(key, entries, aliases, skip=None):
+    p = kb.parse_key(aliases.get(key.lower(), key))
+    if not p:
+        return []
+    out = []
+    for mods in ("super", "super+ctrl", "super+alt", "super+shift",
+                 "super+ctrl+alt", "super+ctrl+shift"):
+        k = "+".join(x.capitalize() for x in mods.split("+")) + "+" + p[1].capitalize()
+        if canon(k, aliases) != canon(key, aliases) and not valid_key(k, aliases) \
+                and not owners(k, entries, aliases, skip):
+            out.append(k)
+    return out[:3]
+
+
+# ------------------------------------------------------------ acciones
+def ipc_actions():
+    try:
+        r = subprocess.run(["qs", "-p", str(kb.ROOT), "ipc", "show"],
+                           capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    out, tgt = [], None
+    for line in r.stdout.splitlines():
+        m = re.match(r"^target\s+(\S+)", line)
+        if m:
+            tgt = m.group(1)
+        m = re.match(r"^\s+function\s+(\w+)\(\)", line)
+        if m and tgt:
+            out.append(f"{tgt} {m.group(1)}")
+    return out
+
+
+def apps():
+    dirs = [kb.HOME / ".local/share/applications",
+            kb.HOME / ".local/share/flatpak/exports/share/applications",
+            Path("/var/lib/flatpak/exports/share/applications"),
+            Path("/usr/share/applications")]
+    seen = {}
+    for d in dirs:
+        for f in sorted(d.glob("*.desktop")):
+            if f.name in seen or f.name.startswith("net.local.ryu-"):
+                continue
+            data, main = {}, False
+            for line in f.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.startswith("["):
+                    main = line.strip() == "[Desktop Entry]"
+                elif main and "=" in line:
+                    k, v = line.split("=", 1)
+                    data[k.strip()] = v.strip()
+            hidden = data.get("NoDisplay") == "true" or data.get("Hidden") == "true"
+            name = data.get("Name[es]") or data.get("Name")
+            seen[f.name] = None if hidden or not name else name
+    return sorted((dict(kind="app", arg=f, label=n) for f, n in seen.items() if n),
+                  key=lambda a: a["label"].lower())
+
+
+def group_names():
+    found = []
+    for line in kb.CONF.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^#\s*=+\s*([^=\s][^=]*?)\s*=+\s*$", line.strip())
+        if (m and not m.group(1).upper().startswith(("POR CREAR", "QUITAR", "ÓRDENES VIEJAS"))
+                and m.group(1) not in found):
+            found.append(m.group(1))
+    return found
+
+
+def auto_group(kind, arg, entries, groups):
+    if kind in ("kwin", "kde") and "desktop" in arg.lower():
+        for g in groups:
+            if "ESCRITORIO" in g.upper():
+                return g
+    c = Counter(e["group"] for e in entries if e["kind"] == kind and e["group"] in groups)
+    if c:
+        return c.most_common(1)[0][0]
+    return groups[-1] if groups else ""
+
+
+def actions(entries):
+    groups = group_names()
+    known = {(e["kind"], e["arg"]): e["name"] for e in entries}
+    out = [dict(kind="ryu", arg=a, label=known.get(("ryu", a), a)) for a in ipc_actions()]
+    for comp, act, name, _ in rc_actions():
+        if comp.endswith(".desktop"):
+            continue
+        kind, arg = ("kwin", act) if comp == "kwin" else ("kde", f"{comp}/{act}")
+        out.append(dict(kind=kind, arg=arg, label=known.get((kind, arg), name)))
+    out += apps()
+    for a in out:
+        a["group"] = auto_group(a["kind"], a["arg"], entries, groups)
+    return dict(groups=groups, actions=out,
+                cmdGroup=auto_group("cmd", "", entries, groups))
+
+
+# ----------------------------------------------------------- escritura
+def clean(text):
+    return " ".join(str(text).replace("|", "/").split())
+
+
+def make_line(keys, name, desc, kind, arg):
+    return f"{' '.join(keys) or '-'} | {name} | {desc} | {kind}:{arg}"
+
+
+def insert(lines, group, text):
+    """Pone la línea al final del grupo."""
+    head = None
+    for i, line in enumerate(lines):
+        m = re.match(r"^#\s*=+\s*([^=\s][^=]*?)\s*=+\s*$", line.strip())
+        if m and head is None and m.group(1) == group:
+            head = i
+        elif m and head is not None:
+            end = i
+            break
+    else:
+        end = len(lines)
+    if head is None:
+        lines += ["", f"# ==== {group} ====", text]
+        return
+    while end > head + 1 and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
+        end -= 1
+    lines.insert(end, text)
+
+
+def release(old, names):
+    """Suelta en KDE una acción que ya no está en el archivo."""
+    comp, act = kb.target(old)
+    if old["kind"] in ("ryu", "cmd"):
+        kb.dbus("unregister", "ss", comp, act)
+        (kb.APPS / comp).unlink(missing_ok=True)
+    else:
+        kb.dbus("setShortcut", "asaiu", 4, comp, act,
+                names.get((comp, act), comp), names.get((comp, act), act), 0, 6)
+
+
+def commit(lines, before):
+    """Revisa, guarda (con respaldo) y aplica. Devuelve el resultado."""
+    original = kb.CONF
+    tmp = original.with_name(original.name + ".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    log = io.StringIO()
+    with contextlib.redirect_stdout(log):
+        kb.CONF = tmp
+        entries, aliases, errors = kb.load()
+        errors = kb.check(entries, aliases, errors)
+        kb.CONF = original
+    if errors:
+        tmp.unlink()
+        return dict(ok=False, error="; ".join(errors))
+
+    relogin = False
+    for e in entries:
+        if e["kind"] in ("ryu", "cmd"):
+            f = kb.APPS / kb.target(e)[0]
+            if f.exists():
+                old = re.search(r"^Exec=(.*)$", f.read_text(encoding="utf-8"), re.M)
+                new = (f"{kb.QS} {e['arg']}" if e["kind"] == "ryu"
+                       else e["arg"].replace("~/", str(kb.HOME) + "/")).replace("%", "%%")
+                relogin |= bool(old) and old.group(1) != new
+
+    BACKUP.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(original, BACKUP)
+    # escribe sobre el mismo archivo (respeta enlaces y permisos)
+    original.write_text(tmp.read_text(encoding="utf-8"), encoding="utf-8")
+    tmp.unlink()
+
+    names = {(c, a): n for c, a, n, _ in rc_actions()}
+    live = targets(entries)
+    for old in before:
+        if kb.target(old) and kb.target(old) not in live:
+            release(old, names)
+    with contextlib.redirect_stdout(log):
+        kb.apply(entries, aliases)
+    failed = [x for x in log.getvalue().splitlines() if x.startswith("✘")]
+    return dict(ok=True, relogin=relogin, failed=failed)
+
+
+def save(data, entries, aliases):
+    n, kind, arg = data.get("n"), data.get("kind"), clean(data.get("arg", ""))
+    if kind == "cmd":
+        arg = " ".join(str(data.get("arg", "")).split())  # conserva las tuberías
+    name, desc = clean(data.get("name", "")), clean(data.get("desc", ""))
+    keys = [k.strip() for k in data.get("keys", []) if k.strip()]
+    if kind not in EDITABLE or not arg or not name:
+        return dict(ok=False, error="faltan el título o la acción")
+    for k in keys:
+        why = valid_key(k, aliases)
+        if why:
+            return dict(ok=False, error=f"{k}: {why}")
+
+    old = next((e for e in entries if e["n"] == n), None)
+    if n is not None and (old is None or old["kind"] not in EDITABLE):
+        return dict(ok=False, error="ese atajo no se puede editar")
+
+    taken = {}
+    for k in keys:
+        for o in owners(k, entries, aliases, n):
+            if o.get("kind") == "hw":
+                return dict(ok=False, error=f"{k} la usa el teclado: {o['name']}")
+            taken[(o["source"], o.get("n"), o.get("comp"), o.get("act"))] = o
+    if taken and not data.get("overwrite"):
+        return dict(ok=False, conflict=list(taken.values()))
+
+    mine = {canon(k, aliases) for k in keys}
+    lines = kb.CONF.read_text(encoding="utf-8").splitlines()
+    groups = group_names()
+    group = data.get("group") or auto_group(kind, arg, entries, groups)
+
+    # si la acción ya tiene línea, se le suman las teclas (evita duplicarla)
+    new = dict(kind=kind, arg=arg, name=name)
+    twin = next((e for e in entries if e["n"] != n and kb.target(e) == kb.target(new)
+                 and e["kind"] in EDITABLE), None)
+    if twin and n is None:
+        old, n = twin, twin["n"]
+        keys = [k for k in twin["keys"] if canon(k, aliases) not in mine] + keys
+        group = twin["group"]
+    elif twin:
+        return dict(ok=False, error=f"esa acción ya está en «{twin['name']}»")
+
+    # quita las teclas a sus dueños anteriores
+    extra = []
+    for o in taken.values():
+        if o["source"] == "archivo":
+            e = next(x for x in entries if x["n"] == o["n"])
+            if e is old:
+                continue
+            rest = [k for k in e["keys"] if canon(k, aliases) not in mine]
+            lines[e["n"] - 1] = make_line(rest, e["name"], e["desc"], e["kind"], e["arg"])
+        else:
+            rest = [k.replace("Meta", "Super") for k in o["keys"]
+                    if canon(k, aliases) not in mine]
+            rest = [k for k in rest if not valid_key(k, aliases)]
+            k2, a2 = (("kwin", o["act"]) if o["comp"] == "kwin"
+                      else ("kde", f"{o['comp']}/{o['act']}"))
+            extra.append((k2, a2, make_line(rest, clean(o["name"]), "", k2, a2)))
+
+    text = make_line(keys, name, desc, kind, arg)
+    if old and old["group"] == group:
+        lines[old["n"] - 1] = text
+    else:
+        if old:
+            lines[old["n"] - 1] = None
+        lines = [x for x in lines if x is not None]
+        insert(lines, group, text)
+    for k2, a2, t2 in extra:
+        insert(lines, auto_group(k2, a2, entries, groups), t2)
+
+    # borra la línea comentada de «POR CREAR» de esta misma acción
+    done = f"{kind}:{arg}"
+    lines = [x for x in lines if not (x.startswith("#") and x.count("|") >= 3
+                                      and x.split("|")[-1].strip() == done)]
+    return commit(lines, [old] if old else [])
+
+
+def delete(n, entries):
+    old = next((e for e in entries if e["n"] == n), None)
+    if old is None or old["kind"] not in EDITABLE:
+        return dict(ok=False, error="ese atajo no se puede eliminar")
+    lines = kb.CONF.read_text(encoding="utf-8").splitlines()
+    del lines[n - 1]
+    return commit(lines, [old])
+
+
+def main():
+    args = sys.argv[1:]
+    cmd = args[0] if args else ""
+    if cmd not in ("actions", "entries", "who", "save", "delete"):
+        print(__doc__)
+        sys.exit(1)
+    entries, aliases, errors = kb.load()
+    if errors:
+        res = dict(ok=False, error="; ".join(errors))
+    elif cmd == "actions":
+        res = actions(entries)
+    elif cmd == "entries":
+        res = [dict(e, editable=e["kind"] in EDITABLE) for e in entries
+               if e["kind"] not in ("quitar", "limpiar")]
+    elif cmd == "who":
+        key, skip = args[1], int(args[2]) if len(args) > 2 else None
+        why = valid_key(key, aliases)
+        used = [] if why else owners(key, entries, aliases, skip)
+        res = dict(error=why, owners=used,
+                   suggestions=suggestions(key, entries, aliases, skip) if why or used else [])
+    elif cmd == "save":
+        res = save(json.loads(args[1]), entries, aliases)
+    else:
+        res = delete(int(args[1]), entries)
+    print(json.dumps(res, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

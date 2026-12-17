@@ -71,6 +71,7 @@ Singleton {
     property string searchText: ""      // texto de la búsqueda por nombre
     property bool recentOnly: false     // true = solo los últimos fondos aplicados
     property var recents: []            // últimos fondos aplicados (el más nuevo primero)
+    property var history: []            // para «fondo anterior» (el último es el más reciente)
     property var excluded: []           // fondos apagados: no entran en la rotación ni en Super+W
 
     // Rotación automática (corre aunque el selector esté cerrado)
@@ -396,7 +397,10 @@ Singleton {
     FileView {
         path: root.stateDir + "/recents"
         printErrors: false
-        onLoaded: root.recents = text().split("\n").filter(line => line !== "")
+        onLoaded: {
+            root.recents = text().split("\n").filter(line => line !== "");
+            root.history = root.recents.slice(1).reverse();
+        }
     }
 
     FileView {
@@ -605,7 +609,10 @@ Singleton {
     }
 
     // Si se elige otro fondo mientras se aplica uno, queda en espera
-    function apply(path) {
+    function apply(path, goingBack) {
+        // Se recuerda el que estaba, para poder volver
+        if (!goingBack && root.current !== "" && root.current !== path)
+            root.history = root.history.concat([root.current]).slice(-50);
         root.current = path;
         // Recientes: máximo 20. Si se está viendo la lista, no se reordena al elegir
         if (!root.recentOnly || root.recents.indexOf(path) < 0) {
@@ -712,6 +719,27 @@ Singleton {
         }
     }
 
+    // Vuelve al fondo que estaba antes; cada vez retrocede uno más
+    function previous() {
+        const list = root.history.slice();
+        while (list.length > 0) {
+            const path = list.pop();
+            if (path === root.current || root.allImages.indexOf(path) < 0) continue;
+            root.history = list;
+            root.apply(path, true);
+            return;
+        }
+        root.history = list;
+    }
+
+    // Rotación desde el teclado, con aviso
+    function rotationKey() {
+        root.toggleRotation();
+        Quickshell.execDetached(["notify-send", "Ryu Shell", root.rotating
+            ? "Rotación de fondos encendida · cada " + root.intervalLabel
+            : "Rotación de fondos apagada"]);
+    }
+
     // ---------- Lectura de imágenes ----------
 
     Process {
@@ -764,5 +792,7 @@ Singleton {
         target: "wallpaper"
         function toggle(): void { root.toggle(); }
         function next(): void { root.next(); }
+        function previous(): void { root.previous(); }
+        function rotation(): void { root.rotationKey(); }
     }
 }

@@ -5,6 +5,7 @@ import qs.theme
 
 // Ryu Shell · Combinación de teclas 3D unidas con +
 //   keys = "Super+Shift+Q"   mul = tamaño   lit = resaltada
+//   step = teclas pulsadas en la animación del detalle (-1 = sin animación)
 Row {
     id: combo
 
@@ -12,6 +13,7 @@ Row {
     property real u: 1
     property real mul: 1
     property bool lit: false
+    property int step: -1
 
     spacing: 6 * combo.u * combo.mul
 
@@ -41,27 +43,34 @@ Row {
 
                 readonly property real face: 36 * combo.u * combo.mul
                 readonly property real depth: 6 * combo.u * combo.mul
+                readonly property bool down: combo.step > part.index
+                readonly property bool shine: combo.step < 0 ? combo.lit : cap.down
 
                 width: Math.max(cap.face * 1.05, capText.implicitWidth + 26 * combo.u * combo.mul)
                 height: cap.face + cap.depth
 
-                // Lado de la tecla (el grosor que se ve abajo)
+                // Lado de la tecla (el grosor que se ve abajo); al pulsar se hunde
                 Rectangle {
-                    anchors.fill: parent
+                    y: top.y
+                    width: parent.width
+                    height: parent.height - top.y
                     radius: 8 * combo.u * combo.mul
-                    color: combo.lit ? Qt.darker(Theme.primary, 2.4) : Theme.alpha(Theme.shadow, 0.9)
+                    color: cap.shine ? Qt.darker(Theme.primary, 2.4) : Theme.alpha(Theme.shadow, 0.9)
                 }
 
                 // Cara de la tecla
                 Rectangle {
+                    id: top
                     width: parent.width
                     height: cap.face
+                    y: cap.down ? cap.depth * 0.8 : 0
+                    Behavior on y { NumberAnimation { duration: 90 } }
                     radius: 8 * combo.u * combo.mul
-                    border.width: 1
-                    border.color: Theme.alpha(Theme.clockText, combo.lit ? 0.5 : 0.25)
+                    border.width: cap.down ? 2 : 1
+                    border.color: Theme.alpha(Theme.clockText, cap.shine ? (cap.down ? 0.95 : 0.5) : 0.25)
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: combo.lit ? Theme.alpha(Theme.primary, 0.85) : Theme.alpha(Theme.clockText, 0.34) }
-                        GradientStop { position: 1.0; color: combo.lit ? Theme.alpha(Theme.primary, 0.6) : Theme.alpha(Theme.clockText, 0.20) }
+                        GradientStop { position: 0.0; color: cap.shine ? Theme.alpha(Theme.primary, 0.85) : Theme.alpha(Theme.clockText, 0.34) }
+                        GradientStop { position: 1.0; color: cap.shine ? Theme.alpha(Theme.primary, 0.6) : Theme.alpha(Theme.clockText, 0.20) }
                     }
 
                     RyuText {

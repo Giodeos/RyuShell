@@ -7,7 +7,7 @@ import qs.theme
 import qs.services
 
 // ============================================================
-//  Ryu Shell · Visor de atajos (Super+K)
+//  Ryu Shell · Visor y gestor de atajos (Super+K)
 //  Panel central con filtros, buscador y lista agrupada. En la
 //  lista va solo el atajo principal (el que lleva Super); las
 //  alternativas se ven en el detalle. Aparece en el monitor del mouse.
@@ -15,6 +15,8 @@ import qs.services
 //  Lista: escribir busca, ↑ ↓ mueven, ← → cambian de filtro,
 //  Enter abre el detalle, Esc cierra (búsqueda > visor).
 //  Detalle: solo teclado. ↑ ↓ pasan de atajo, Enter o Esc vuelven.
+//  Gestor: «Nuevo atajo», y ✎ 🗑 en la fila seleccionada
+//  (KeybindEditor.qml).
 // ============================================================
 
 PanelWindow {
@@ -174,6 +176,7 @@ PanelWindow {
 
     function toTop() {
         root.detail = false;
+        root.spot = 0;
         root.current = root.firstRow();
         list.positionViewAtBeginning();
     }
@@ -201,7 +204,7 @@ PanelWindow {
     }
 
     onCurrentChanged: {
-        if (root.current < 0) return;
+        if (root.current < 0 || editor.open) return;
         // si arriba hay un título de grupo, se muestra junto con la fila
         const above = root.current > 0 && root.rows[root.current - 1].header;
         list.positionViewAtIndex(above ? root.current - 1 : root.current, ListView.Contain);
@@ -216,10 +219,79 @@ PanelWindow {
         })[kind] ?? kind;
     }
 
+    // ---------- Gestor ----------
+    property var doomed: null           // atajo por eliminar (pide confirmación)
+    property int spot: 0                // Tab: 0 lista, 1 ✎, 2 🗑, 3 «Nuevo atajo»
+    property int sure: 1                // confirmación: 0 Cancelar, 1 Eliminar
+
+    function stepSpot(dir) {
+        const spots = root.picked && root.picked.editable === true ? [0, 3, 1, 2] : [0, 3];
+        const i = Math.max(0, spots.indexOf(root.spot));
+        root.spot = spots[(i + dir + spots.length) % spots.length];
+    }
+
+    function useSpot() {
+        const at = root.spot;
+        root.spot = 0;
+        if (at === 3) root.edit(null);
+        else if (root.picked && at === 1) root.edit(root.picked);
+        else if (root.picked && at === 2) root.askDelete(root.picked);
+    }
+
+    function cancelDelete() {
+        root.doomed = null;
+        keys.forceActiveFocus();
+    }
+
+    // Mientras se captura una tecla, KWin no ejecuta sus atajos
+    ShortcutInhibitor {
+        window: root
+        enabled: editor.capturing
+    }
+
+    // Deja la tarjeta completa a la vista cuando aparece o cambia de tamaño
+    function pinTop() {
+        if (!editor.open) return;
+        list.forceLayout();
+        list.contentY = list.originY;
+    }
+
+    function edit(entry) {
+        root.detail = false;
+        editor.start(entry);
+        Qt.callLater(root.pinTop);
+    }
+
+    function askDelete(entry) {
+        root.doomed = entry;
+        root.sure = 1;
+        confirm.forceActiveFocus();
+    }
+
+    function confirmDelete() {
+        if (root.doomed && !Keybinds.busy) Keybinds.remove(root.doomed.n);
+        root.doomed = null;
+        keys.forceActiveFocus();
+    }
+
+    // Al guardar o eliminar, la lista se relee: se conserva la posición
+    Connections {
+        target: Keybinds
+        function onAllChanged() {
+            if (!Keybinds.shown) return;
+            Qt.callLater(() => {
+                if (root.current < 0 || root.current >= root.rows.length || root.rows[root.current].header)
+                    root.current = root.firstRow();
+            });
+        }
+    }
+
     // ---------- Apertura ----------
     Connections {
         target: Keybinds
         function onShownChanged() {
+            editor.finish();
+            root.doomed = null;
             if (!Keybinds.shown) return;
             root.query = "";
             root.filter = "";
@@ -243,6 +315,20 @@ PanelWindow {
                 else if (key === Qt.Key_Down) root.move(1);
                 else if (key === Qt.Key_Up) root.move(-1);
                 return;
+            }
+
+            // Tab recorre ✎, 🗑 y «Nuevo atajo»
+            if (key === Qt.Key_Tab || key === Qt.Key_Backtab) {
+                root.stepSpot(key === Qt.Key_Tab ? 1 : -1);
+                return;
+            }
+            if (root.spot !== 0) {
+                if (key === Qt.Key_Return || key === Qt.Key_Enter) {
+                    if (!event.isAutoRepeat) root.useSpot();
+                    return;
+                }
+                root.spot = 0;
+                if (key === Qt.Key_Escape) return;
             }
 
             if (key === Qt.Key_Escape) {
@@ -285,7 +371,7 @@ PanelWindow {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: Keybinds.close()
+            onClicked: if (!editor.open && root.doomed === null) Keybinds.close()
         }
 
         // ---------- Panel ----------
@@ -293,7 +379,7 @@ PanelWindow {
             id: panel
             anchors.centerIn: parent
             width: Math.min(1240 * root.u, parent.width - 80)
-            height: Math.min(1000 * root.u, parent.height - 100)
+            height: Math.min((editor.open ? 1300 : 1000) * root.u, parent.height - 80)
             radius: 30 * root.u
             color: Theme.alpha(Theme.background, 0.9)
             border.width: 1
@@ -365,9 +451,25 @@ PanelWindow {
                     }
                 }
 
+                Item {
+                width: parent.width
+                height: searchBox.height
+
+                KeybindButton {
+                    id: newButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    u: root.u
+                    height: searchBox.height
+                    on: true
+                    marked: root.spot === 3
+                    label: "+ Nuevo atajo"
+                    onClicked: root.edit(null)
+                }
+
                 Rectangle {
                     id: searchBox
-                    width: parent.width
+                    width: parent.width - newButton.width - 14 * root.u
                     height: 60 * root.u
                     radius: height / 2
                     color: Theme.alpha(Theme.shadow, 0.22)
@@ -382,6 +484,7 @@ PanelWindow {
                         color: Theme.alpha(Theme.clockText, root.query !== "" ? 0.9 : 0.45)
                     }
                 }
+                }
             }
 
             // ---------- Lista ----------
@@ -394,6 +497,13 @@ PanelWindow {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: root.rows
+
+                // Hueco arriba de la lista para la tarjeta de crear y editar
+                header: Item {
+                    width: 1
+                    height: editor.open ? editor.height + 16 * root.u : 0
+                    onHeightChanged: Qt.callLater(root.pinTop)
+                }
 
                 delegate: Item {
                     id: del
@@ -436,10 +546,20 @@ PanelWindow {
                             id: keysRow
                             x: 24 * root.u
                             anchors.verticalCenter: parent.verticalCenter
+                            visible: !del.modelData.header && del.modelData.keys.length > 0
                             keys: del.modelData.header ? "" : root.mainKey(del.modelData.keys)
                             u: root.u
                             mul: root.keyMul
                             lit: del.sel
+                        }
+
+                        RyuText {
+                            visible: !del.modelData.header && del.modelData.keys.length === 0
+                            x: 24 * root.u
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Sin tecla"
+                            size: root.px(20)
+                            color: Theme.primary
                         }
 
                         // Separador entre teclas y texto
@@ -455,7 +575,7 @@ PanelWindow {
                         Column {
                             id: info
                             x: root.keyColumn + 30 * root.u
-                            width: parent.width - x - 28 * root.u
+                            width: parent.width - x - (actions.visible ? 140 : 28) * root.u
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 4 * root.u
 
@@ -509,7 +629,31 @@ PanelWindow {
                             onPositionChanged: mouse => root.hover(del.index, mapToItem(panel, mouse.x, mouse.y))
                             onClicked: {
                                 root.current = del.index;
-                                root.detail = true;
+                                if (!editor.open) root.detail = true;
+                            }
+                        }
+
+                        // Editar y eliminar (solo en la fila seleccionada)
+                        Row {
+                            id: actions
+                            visible: del.sel && del.modelData.editable === true
+                            anchors.right: parent.right
+                            anchors.rightMargin: 18 * root.u
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 8 * root.u
+
+                            KeybindButton {
+                                u: root.u
+                                label: "✎"
+                                marked: root.spot === 1
+                                onClicked: root.edit(del.modelData)
+                            }
+
+                            KeybindButton {
+                                u: root.u
+                                label: "🗑"
+                                marked: root.spot === 2
+                                onClicked: root.askDelete(del.modelData)
                             }
                         }
                     }
@@ -587,7 +731,29 @@ PanelWindow {
             // ---------- Detalle del atajo (solo teclado) ----------
             Rectangle {
                 id: card
-                visible: root.detail && root.picked !== null
+                visible: opacity > 0 && root.picked !== null
+                opacity: root.detail ? 1 : 0
+                scale: root.detail ? 1 : 0.95
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+                // Al pasar de atajo con ↑ ↓ el contenido se desliza
+                property int last: -1
+                Connections {
+                    target: root
+                    function onCurrentChanged() {
+                        if (root.detail) {
+                            slideY.from = (root.current > card.last ? 1 : -1) * 36 * root.u;
+                            slide.restart();
+                        }
+                        card.last = root.current;
+                    }
+                }
+                ParallelAnimation {
+                    id: slide
+                    NumberAnimation { id: slideY; target: shift; property: "y"; to: 0; duration: 220; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: body; property: "opacity"; from: 0; to: 1; duration: 220 }
+                }
                 x: list.x
                 y: list.y
                 width: list.width + 22 * root.u
@@ -604,17 +770,21 @@ PanelWindow {
                 }
 
                 Column {
+                    id: body
                     anchors.centerIn: parent
                     width: parent.width - 100 * root.u
                     spacing: 10 * root.u
+                    transform: Translate { id: shift }
 
                     // Atajo principal, grande
                     KeyCombo {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        visible: root.picked !== null && root.picked.keys.length > 0
                         keys: root.picked ? root.mainKey(root.picked.keys) : ""
                         u: root.u
                         mul: 1.8
                         lit: true
+                        step: detailDemo.keysDown
                     }
 
                     Item { width: 1; height: 10 * root.u }
@@ -655,6 +825,19 @@ PanelWindow {
                         color: Theme.alpha(Theme.clockText, 0.45)
                     }
 
+                    // Mini pantalla: muestra lo que hace el atajo
+                    KeybindDemo {
+                        id: detailDemo
+                        keys: root.picked && root.picked.keys.length > 0 ? root.mainKey(root.picked.keys) : ""
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: root.picked !== null
+                        u: root.u
+                        kind: root.picked ? root.picked.kind : ""
+                        arg: root.picked ? root.picked.arg : ""
+                        name: root.picked ? root.picked.name : ""
+                        playing: root.detail && Keybinds.shown
+                    }
+
                     // Alternativas (si hay)
                     Column {
                         visible: root.picked !== null && root.altKeys(root.picked.keys).length > 0
@@ -684,12 +867,112 @@ PanelWindow {
                 }
             }
 
+            // ---------- Crear y editar ----------
+            // Va debajo del buscador y se desplaza junto con la lista
+            Item {
+                x: list.x
+                y: list.y
+                width: list.width
+                height: list.height
+                clip: true
+                z: 5
+
+                KeybindEditor {
+                    id: editor
+                    y: list.headerItem ? list.headerItem.y - list.contentY : 0
+                    width: parent.width
+                    u: root.u
+                    onOpenChanged: {
+                        if (open) return;
+                        root.spot = 0;
+                        keys.forceActiveFocus();
+                        Qt.callLater(list.positionViewAtBeginning);
+                    }
+                }
+            }
+
+            // ---------- Confirmar eliminación ----------
+            FocusScope {
+                id: confirm
+                visible: root.doomed !== null
+                anchors.fill: parent
+                z: 6
+
+                Keys.onPressed: event => {
+                    event.accepted = true;
+                    const k = event.key;
+                    if (k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Left || k === Qt.Key_Right) {
+                        root.sure = 1 - root.sure;
+                    } else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !event.isAutoRepeat) {
+                        if (root.sure === 1) root.confirmDelete();
+                        else root.cancelDelete();
+                    } else if (k === Qt.Key_Escape) {
+                        root.cancelDelete();
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onWheel: wheel => wheel.accepted = true
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 620 * root.u
+                    height: 220 * root.u
+                    radius: 22 * root.u
+                    color: Theme.background
+                    border.width: 1
+                    border.color: Theme.alpha(Theme.primary, 0.7)
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 24 * root.u
+
+                        RyuText {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 560 * root.u
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: root.doomed ? "¿Eliminar «" + root.doomed.name + "»?" : ""
+                            size: root.px(24)
+                            weight: 600
+                            color: Theme.clockText
+                        }
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 12 * root.u
+
+                            KeybindButton {
+                                u: root.u
+                                label: "Cancelar"
+                                marked: root.sure === 0
+                                onClicked: root.cancelDelete()
+                            }
+
+                            KeybindButton {
+                                u: root.u
+                                on: true
+                                label: "Eliminar"
+                                marked: root.sure === 1
+                                onClicked: root.confirmDelete()
+                            }
+                        }
+                    }
+                }
+            }
+
             // ---------- Pie ----------
             RyuText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: parent.height - 50 * root.u
-                text: root.detail ? "↑ ↓ otro atajo      Enter o Esc volver"
-                : "↑ ↓ mover      ← → filtro      Enter detalle      Esc cerrar"
+                text: Keybinds.busy ? "Guardando…"
+                : root.detail ? "↑ ↓ otro atajo      Enter o Esc volver"
+                : editor.open ? "Tab siguiente      Shift+Tab anterior      Enter elegir      Esc cancelar"
+                : (Keybinds.notice !== "" ? Keybinds.notice + "      ·      " : "")
+                + "↑ ↓ mover      ← → filtro      Enter detalle      Tab botones      Esc cerrar"
                 size: root.px(17)
                 color: Theme.alpha(Theme.clockText, 0.45)
             }

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.theme
+import qs.services
 
 // ============================================================
 //  Ryu Shell · Ventana base de las barras flotantes (Nagare, Shima, Tama)
@@ -17,6 +18,12 @@ PanelWindow {
 
     required property var modelData
     screen: modelData
+    // Barra oculta: la ventana sigue (de ella cuelgan los paneles),
+    // pero no se ve y los clics pasan a lo que hay debajo
+    Binding { target: win.contentItem; property: "opacity"; value: BarPanels.barHidden ? 0 : 1 }
+    Binding { target: win.contentItem; property: "enabled"; value: !BarPanels.barHidden }
+    mask: BarPanels.barHidden ? noInput : null
+    Region { id: noInput }
 
     property bool fullLength: true
     property int lengthHint: 100      // largo cuando no es fullLength
@@ -48,7 +55,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
 
     // Desenfoque del fondo detrás de la barra (ajuste Desenfoque)
-    BackgroundEffect.blurRegion: Theme.blurStrength > 0 && Theme.surfaceStyle !== "transparent" ? barRegion : null
+    BackgroundEffect.blurRegion: !BarPanels.barHidden && Theme.blurStrength > 0 && Theme.surfaceStyle !== "transparent" ? barRegion : null
     Region {
         id: barRegion
         width: win.width

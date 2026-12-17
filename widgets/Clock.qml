@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.theme
+import qs.services
 
 // ============================================================
 //  Ryu Shell · Reloj de la barra
@@ -32,6 +33,12 @@ Item {
     property bool stacked: false
     property bool pinned: false
     property bool open: false
+
+    // Calendario fijado con el teclado (solo en el monitor del mouse)
+    readonly property bool keyPinned: BarPanels.calScreen !== ""
+        && BarPanels.calScreen === (root.QsWindow.window?.screen?.name ?? "")
+    onKeyPinnedChanged: root.pinned = root.keyPinned
+    onPinnedChanged: if (!root.pinned && root.keyPinned) BarPanels.calScreen = ""
 
     // Opciones del reloj (por defecto, las guardadas)
     property string optFormat: Theme.clockFormat

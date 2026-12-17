@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.SystemTray
 import qs.theme
+import qs.services
 
 // ============================================================
 //  Ryu Shell · Bandeja del sistema (cajón plegable)
@@ -42,7 +43,10 @@ Item {
 
     property bool open: false
     property int menusOpen: 0
-    readonly property bool expanded: root.open || root.menusOpen > 0
+    // Abierta con el teclado (solo en el monitor del mouse)
+    readonly property bool keyOpen: BarPanels.trayScreen !== ""
+        && BarPanels.trayScreen === (root.QsWindow.window?.screen?.name ?? "")
+    readonly property bool expanded: root.open || root.keyOpen || root.menusOpen > 0
 
     // ¿La app tiene algo pendiente?
     function isPending(item) {

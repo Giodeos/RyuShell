@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
 import Quickshell.Services.SystemTray
 import qs.theme
@@ -184,6 +185,8 @@ Singleton {
         };
         root.history = [entry].concat(root.history).slice(0, root.historyMax);
     }
+
+    IpcHandler { target: "notifications"; function toggle(): void { root.toggleHistory(); } }
 
     // ---------- Servidor ----------
     NotificationServer {
