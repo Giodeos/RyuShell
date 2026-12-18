@@ -47,7 +47,7 @@ Item {
     property real flick: 1
     property real sway: 0
     readonly property real live: root.dim ? 0 : (root.alarm ? 0.25 + 0.75 * root.alarmLevel : 1)
-    readonly property bool animating: !root.dim && root.visible
+    readonly property bool animating: !root.dim && root.visible && !!Window.window && Window.window.visible
     readonly property bool busy: root.animating && root.sparks
 
     onAnimatingChanged: if (!root.animating) { root.flick = 1; root.sway = 0; }

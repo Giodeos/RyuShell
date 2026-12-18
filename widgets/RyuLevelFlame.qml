@@ -76,7 +76,7 @@ Item {
     readonly property real sparkY: root.vertical ? root.size * 0.95 - 5 : root.size * 0.95 - 3
 
     // ---------- Movimiento ----------
-    readonly property bool animating: !root.dim && root.visible
+    readonly property bool animating: !root.dim && root.visible && !!Window.window && Window.window.visible
     property real rot: 0
     property real sx: 1
     property real sy: 1
