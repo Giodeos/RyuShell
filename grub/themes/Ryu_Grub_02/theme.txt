@@ -1,0 +1,78 @@
+# Ryu_Grub_02 · Nagare 流れ. Generado por ryu_grub.py
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#04101e"
+terminal-font: "Terminus Regular 18"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ label {
+  left = 32%-4
+  top = 41%-5
+  width = 40%-24
+  align = "center"
+  color = "#ffffff"
+  font = "Space Grotesk Bold 68"
+  text = "RyuOS"
+}
+
++ label {
+  left = 33%-25
+  top = 42%-14
+  width = 40%-24
+  align = "center"
+  color = "#000000"
+  font = "Space Grotesk Bold 68"
+  text = "RyuOS"
+}
+
++ label {
+  left = 32%-4
+  top = 50%-4
+  width = 40%-24
+  align = "center"
+  color = "#ffffff"
+  font = "Space Grotesk Bold 28"
+  text = "Enter: iniciar   E: editar   C: consola"
+}
+
++ label {
+  left = 32%-1
+  top = 50%-1
+  width = 40%-24
+  align = "center"
+  color = "#000000"
+  font = "Space Grotesk Bold 28"
+  text = "Enter: iniciar   E: editar   C: consola"
+}
+
++ boot_menu {
+  left = 32%-19
+  top = 56%-6
+  width = 38%-13
+  height = 31%-6
+  item_font = "Space Grotesk Regular 34"
+  item_color = "#9aa5b1"
+  selected_item_color = "#ffffff"
+  icon_width = 44
+  icon_height = 44
+  item_icon_space = 24
+  item_height = 72
+  item_padding = 18
+  item_spacing = 10
+  selected_item_pixmap_style = "select_*.png"
+}
+
++ label {
+  id = "__timeout__"
+  left = 31%-14
+  top = 86%-12
+  width = 40%-24
+  align = "center"
+  color = "#35d6ff"
+  font = "Space Grotesk Regular 24"
+  text = "Inicio automático en %d s"
+}

@@ -1,0 +1,60 @@
+# Ryu_Grub_05 · Obsidiana (minimalista). Generado por ryu_grub.py
+# titulo-labels: 1
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#05070b"
+terminal-font: "Terminus Regular 18"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ label {
+  left = 33%-15
+  top = 48%-3
+  width = 36%-22
+  align = "center"
+  color = "#ffffff"
+  font = "Space Grotesk Bold 56"
+  text = "RyuOS"
+}
+
++ boot_menu {
+  left = 33%-15
+  top = 58%-13
+  width = 36%-22
+  height = 16%-8
+  item_font = "Space Grotesk Regular 32"
+  item_color = "#8b97a5"
+  selected_item_color = "#ffffff"
+  icon_width = 36
+  icon_height = 36
+  item_icon_space = 22
+  item_height = 64
+  item_padding = 0
+  item_spacing = 14
+  item_pixmap_style = "item_*.png"
+  selected_item_pixmap_style = "select_*.png"
+}
+
++ label {
+  left = 33%-15
+  top = 77%-8
+  width = 36%-22
+  align = "center"
+  color = "#7d8996"
+  font = "Space Grotesk Regular 26"
+  text = "Enter: iniciar     E: editar     C: consola"
+}
+
++ label {
+  id = "__timeout__"
+  left = 33%-15
+  top = 81%-10
+  width = 36%-22
+  align = "center"
+  color = "#35d6ff"
+  font = "Space Grotesk Regular 24"
+  text = "Inicio automático en %d s"
+}
