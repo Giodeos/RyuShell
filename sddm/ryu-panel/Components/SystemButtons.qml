@@ -32,6 +32,9 @@ RowLayout {
             padding: 0
             text: modelData[1]
             hoverEnabled: true
+            ToolTip.visible: hovered
+            ToolTip.delay: 300
+            ToolTip.text: text
             visible: config.HideSystemButtons != "true" && (config.BypassSystemButtonsChecks == "true" ? 1 : modelData[2])
 
             contentItem: Item {
