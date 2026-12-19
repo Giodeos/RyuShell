@@ -77,4 +77,14 @@ Singleton {
         function calendar(): void { root.toggle("calendar"); }
         function bar(): void { root.toggle("bar"); }
     }
+
+    // Centro del boton del lanzador en cada pantalla (lo usa la pestana del dock, 4.18)
+    property var launchers: ({})
+    function setLauncher(name, x, y) {
+        const o = root.launchers[name];
+        if (o && o.x === x && o.y === y) return;
+        const n = Object.assign({}, root.launchers);
+        n[name] = { x: x, y: y };
+        root.launchers = n;
+    }
 }

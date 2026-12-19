@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import qs.theme
 import qs.modules.bar
+import qs.modules.dock
 import qs.widgets
 
 // ============================================================
@@ -17,6 +18,9 @@ ShellRoot {
 
         Bar {}
     }
+
+    // Dock de apps (opcional, 4.18)
+    Dock {}
 
     // Rueda del dragón (menú de apagado, Super+X)
     PowerMenu {}

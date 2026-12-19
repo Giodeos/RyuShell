@@ -89,6 +89,7 @@ PanelWindow {
         { id: "fonts", label: "Textos" },
         { id: "clock", label: "Tiempo" },
         { id: "desktop", label: "Escritorio" },
+        { id: "dock", label: "Dock" },
         { id: "windows", label: "Ventanas y avisos" },
         { id: "toggles", label: "Interruptores" },
         { id: "gaming", label: "Modo Gaming" },
@@ -585,7 +586,7 @@ PanelWindow {
                     id: content
                     y: view.pad
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: (root.section === "fonts" || root.section === "clock" || root.section === "windows" || root.section === "desktop" || root.section === "kde") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
+                    width: (root.section === "fonts" || root.section === "clock" || root.section === "windows" || root.section === "desktop" || root.section === "dock" || root.section === "kde") ? view.width - 2 * Theme.spacing.xl : Math.min(1100, view.width - 2 * Theme.spacing.xl)
                     spacing: Theme.spacing.xl
 
                     // ---------- Vista previa ----------
@@ -597,6 +598,21 @@ PanelWindow {
                         virtualWidth: 1280
                         design: SettingsPanel.design
                         position: SettingsPanel.position
+                    }
+
+                    // ---------- Vista previa del dock ----------
+                    Loader {
+                        active: SettingsPanel.shown && root.section === "dock"
+                        visible: active
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(parent.width, Math.round(view.height * 0.48 * 16 / 9))
+                        height: Math.round(width * 9 / 16)
+                        sourceComponent: Component {
+                            SettingsDockPreview {
+                                anchors.fill: parent
+                                virtualWidth: 1280
+                            }
+                        }
                     }
 
                     // ---------- Apariencia ----------
@@ -1160,6 +1176,267 @@ PanelWindow {
                         }
                     }
 
+                    // ---------- Dock ----------
+                    Column {
+                        visible: root.section === "dock"
+                        width: parent.width
+                        spacing: Theme.spacing.md
+
+                        RyuText {
+                            text: "Dock"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                            weight: Theme.font.bold
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Mostrar el dock"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockShow
+                                onToggled: SettingsPanel.stage("dock.show", !SettingsPanel.dockShow)
+                            }
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Botón de ajustes"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockSettingsButton
+                                onToggled: SettingsPanel.stage("dock.settingsButton", !SettingsPanel.dockSettingsButton)
+                            }
+                        }
+                        RyuText {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: "Logo de Ryu Shell al final del dock que abre este panel."
+                            color: Theme.surfaceVariantText
+                            size: Theme.font.sm
+                        }
+                        SettingsDropdown {
+                            title: "Posición"
+                            current: SettingsPanel.dockPosition
+                            options: [{ id: "left", label: "Izquierda" }, { id: "right", label: "Derecha" }, { id: "top", label: "Arriba" }, { id: "bottom", label: "Abajo" }]
+                            onPicked: id => SettingsPanel.stage("dock.position", id)
+                        }
+                        SettingsDropdown {
+                            title: "Alineación"
+                            current: SettingsPanel.dockAlignmentEff
+                            options: (SettingsPanel.dockPosition === "top" || SettingsPanel.dockPosition === "bottom") ? [{ id: "start", label: "Inicio" }] : (SettingsPanel.dockPosition === "right" ? [{ id: "start", label: "Inicio" }, { id: "end", label: "Final" }] : [{ id: "start", label: "Inicio" }, { id: "center", label: "Centro" }, { id: "end", label: "Final" }])
+                            onPicked: id => SettingsPanel.stage("dock.alignment", id)
+                        }
+                        RyuText {
+                            text: "Medidas"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                            weight: Theme.font.bold
+                        }
+                        SettingsSlider {
+                            title: "Íconos"
+                            from: 24
+                            to: 72
+                            unit: " px"
+                            percent: SettingsPanel.dockIconSize
+                            onPicked: v => SettingsPanel.stage("dock.iconSize", v)
+                        }
+                        SettingsSlider {
+                            title: "Separación"
+                            from: 0
+                            to: 24
+                            unit: " px"
+                            percent: SettingsPanel.dockItemSpacing
+                            onPicked: v => SettingsPanel.stage("dock.itemSpacing", v)
+                        }
+                        SettingsSlider {
+                            title: "Relleno"
+                            from: 0
+                            to: 24
+                            unit: " px"
+                            percent: SettingsPanel.dockPadding
+                            onPicked: v => SettingsPanel.stage("dock.padding", v)
+                        }
+                        SettingsSlider {
+                            title: "Margen"
+                            from: 0
+                            to: 40
+                            unit: " px"
+                            percent: SettingsPanel.dockMargin
+                            onPicked: v => SettingsPanel.stage("dock.margin", v)
+                        }
+                        SettingsSlider {
+                            title: "Ampliación"
+                            from: 100
+                            to: 200
+                            unit: " %"
+                            percent: SettingsPanel.dockMagnify
+                            onPicked: v => SettingsPanel.stage("dock.magnify", v)
+                        }
+                        RyuText {
+                            text: "Aspecto"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                            weight: Theme.font.bold
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Fondo"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockShowBackground
+                                onToggled: SettingsPanel.stage("dock.showBackground", !SettingsPanel.dockShowBackground)
+                            }
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Marco"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockShowBorder
+                                onToggled: SettingsPanel.stage("dock.showBorder", !SettingsPanel.dockShowBorder)
+                            }
+                        }
+                        SettingsDropdown {
+                            title: "Indicador"
+                            current: SettingsPanel.dockIndicator
+                            options: [{ id: "line", label: "Línea" }, { id: "dot", label: "Círculo" }]
+                            onPicked: id => SettingsPanel.stage("dock.indicator", id)
+                        }
+                        SettingsDropdown {
+                            title: "Animación al abrir"
+                            current: SettingsPanel.dockLaunchStyle
+                            options: [{ id: "wiggle", label: "Balanceo" }, { id: "bounce", label: "Salto" }, { id: "pulse", label: "Pulso" }, { id: "none", label: "Ninguna" }]
+                            onPicked: id => SettingsPanel.stage("dock.launchStyle", id)
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Humo al quitar"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockPoof
+                                onToggled: SettingsPanel.stage("dock.poof", !SettingsPanel.dockPoof)
+                            }
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Nombres"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockShowLabels
+                                onToggled: SettingsPanel.stage("dock.showLabels", !SettingsPanel.dockShowLabels)
+                            }
+                        }
+                        RyuText {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: "Muestra el nombre de la app al pasar el mouse."
+                            color: Theme.surfaceVariantText
+                            size: Theme.font.sm
+                        }
+                        RyuText {
+                            text: "Comportamiento"
+                            color: Theme.surfaceText
+                            size: Theme.font.lg
+                            weight: Theme.font.bold
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Autoocultar"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockAutoHide
+                                onToggled: SettingsPanel.stage("dock.autoHide", !SettingsPanel.dockAutoHide)
+                            }
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Ocultar en Gaming"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockHideInGaming
+                                onToggled: SettingsPanel.stage("dock.hideInGaming", !SettingsPanel.dockHideInGaming)
+                            }
+                        }
+                        Item {
+                            width: parent.width
+                            height: 34
+                            RyuText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Reservar espacio"
+                                color: Theme.surfaceText
+                                size: Theme.font.md
+                            }
+                            RyuSwitch {
+                                x: 170
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: SettingsPanel.dockReserveSpace
+                                onToggled: SettingsPanel.stage("dock.reserveSpace", !SettingsPanel.dockReserveSpace)
+                            }
+                        }
+                        RyuText {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: "Empuja las ventanas para que no queden debajo del dock."
+                            color: Theme.surfaceVariantText
+                            size: Theme.font.sm
+                        }
+                    }
+
                     // ---------- Ventanas y avisos ----------
                     Row {
                         visible: root.section === "windows"
@@ -1434,7 +1711,7 @@ PanelWindow {
                     }
 
                     RyuText {
-                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles" && root.section !== "desktop" && root.section !== "kde" && root.section !== "gaming"
+                        visible: root.section !== "fonts" && root.section !== "appearance" && root.section !== "bar" && root.section !== "clock" && root.section !== "windows" && root.section !== "toggles" && root.section !== "desktop" && root.section !== "dock" && root.section !== "kde" && root.section !== "gaming"
                         text: "Esta sección llega en un próximo paso."
                         color: Theme.surfaceVariantText
                         size: Theme.font.md

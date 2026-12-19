@@ -62,6 +62,8 @@ Singleton {
             code = "w.minimized = false; w.desktops = [workspace.desktops[" + (desk - 1) + "]];";
         else if (kind === "minimize")
             code = "w.minimized = true;";
+        else if (kind === "close")
+            code = "w.closeWindow();";
         else
             return;
         const js = "for (const w of workspace.windowList()) { if (w.internalId.toString() == \"" + id + "\") { " + code + " } }";

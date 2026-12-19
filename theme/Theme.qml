@@ -22,6 +22,9 @@ Singleton {
     readonly property string settingsPath: Quickshell.env("HOME") + "/.config/ryu-shell/settings.json"
     readonly property string defaultsPath: Quickshell.shellDir + "/config/settings.json"
 
+    // Ajustes del dock (seccion Dock del panel)
+    readonly property var dockSettings: settings.dock
+
     // ---------- Ajustes (settings.json) ----------
     FileView {
         id: settingsFile
@@ -103,6 +106,27 @@ Singleton {
             property JsonObject workspaces: JsonObject {
                 property int alwaysVisible: 5              // con una sola pantalla
                 property var screenRanges: ({ "DP-3": [1, 5], "HDMI-A-1": [6, 10] })
+            }
+
+            property JsonObject dock: JsonObject {
+        property bool settingsButton: true
+        property int magnify: 145
+                property bool show: true
+                property string position: "left"            // top | bottom | left | right
+                property string alignment: "center"         // left | center | right
+                property int iconSize: 40
+                property int itemSpacing: 6
+                property int padding: 8
+                property int margin: 0                      // extra sobre la distancia de las ventanas
+                property bool showBackground: true
+                property bool showBorder: true
+                property string indicator: "line"           // circle | line
+                property string launchStyle: "wiggle"       // bounce | pulse | wiggle | none
+                property bool poof: true
+                property bool showLabels: false
+                property bool autoHide: false
+                property bool hideInGaming: true
+                property bool reserveSpace: false           // true = las ventanas no pasan por debajo
             }
 
             property JsonObject sizes: JsonObject {

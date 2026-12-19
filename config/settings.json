@@ -52,6 +52,26 @@
       "HDMI-A-1": [6, 10]
     }
   },
+  "dock": {
+    "settingsButton": true,
+    "magnify": 145,
+    "show": true,
+    "position": "left",
+    "alignment": "center",
+    "iconSize": 40,
+    "itemSpacing": 6,
+    "padding": 8,
+    "margin": 0,
+    "showBackground": true,
+    "showBorder": true,
+    "indicator": "line",
+    "launchStyle": "wiggle",
+    "poof": true,
+    "showLabels": false,
+    "autoHide": false,
+    "hideInGaming": true,
+    "reserveSpace": false
+  },
   "sizes": {
     "trayIcon": 18,
     "panelIcon": 22,

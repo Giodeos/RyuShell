@@ -48,7 +48,7 @@ Item {
     }
 
     // ---------- Movimiento ----------
-    readonly property bool animating: root.flicker && root.visible
+    readonly property bool animating: root.flicker && root.visible && !!Window.window && Window.window.visible
     property real rot: 0          // vaivén (grados)
     property real sx: 1           // ancho
     property real sy: 1           // alto (la punta)

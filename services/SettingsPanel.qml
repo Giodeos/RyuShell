@@ -69,7 +69,25 @@ Singleton {
                 "notifications.timeout": Theme.notifTimeout,
                 "osd.hideDelay": Theme.osdHideDelay,
                 "desktop.launcherStyle": Launcher.style,
-                "desktop.wallpaperDesign": Wallpapers.design
+                "desktop.wallpaperDesign": Wallpapers.design,
+                "dock.settingsButton": Theme.dockSettings.settingsButton,
+                "dock.magnify": Theme.dockSettings.magnify,
+                "dock.show": Theme.dockSettings.show,
+                "dock.position": Theme.dockSettings.position,
+                "dock.alignment": Theme.dockSettings.alignment,
+                "dock.iconSize": Theme.dockSettings.iconSize,
+                "dock.itemSpacing": Theme.dockSettings.itemSpacing,
+                "dock.padding": Theme.dockSettings.padding,
+                "dock.margin": Theme.dockSettings.margin,
+                "dock.showBackground": Theme.dockSettings.showBackground,
+                "dock.showBorder": Theme.dockSettings.showBorder,
+                "dock.indicator": Theme.dockSettings.indicator,
+                "dock.launchStyle": Theme.dockSettings.launchStyle,
+                "dock.poof": Theme.dockSettings.poof,
+                "dock.showLabels": Theme.dockSettings.showLabels,
+                "dock.autoHide": Theme.dockSettings.autoHide,
+                "dock.hideInGaming": Theme.dockSettings.hideInGaming,
+                "dock.reserveSpace": Theme.dockSettings.reserveSpace
         })[name];
     }
     function same(a, b) {
@@ -155,6 +173,30 @@ Singleton {
     readonly property int osdHideDelay: root.pick("osd.hideDelay", Theme.osdHideDelay)
     readonly property string launcherStyle: root.pick("desktop.launcherStyle", Launcher.style)
     readonly property string wallpaperDesign: root.pick("desktop.wallpaperDesign", Wallpapers.design)
+    readonly property bool dockShow: root.pick("dock.show", Theme.dockSettings.show)
+    readonly property bool dockSettingsButton: root.pick("dock.settingsButton", Theme.dockSettings.settingsButton)
+    readonly property int dockMagnify: root.pick("dock.magnify", Theme.dockSettings.magnify)
+    // Alineacion valida segun la posicion: arriba/abajo solo Inicio; derecha Inicio o Final
+    readonly property string dockAlignmentEff: {
+        if (root.dockPosition === "top" || root.dockPosition === "bottom") return "start";
+        if (root.dockPosition === "right" && root.dockAlignment === "center") return "start";
+        return root.dockAlignment;
+    }
+    readonly property string dockPosition: root.pick("dock.position", Theme.dockSettings.position)
+    readonly property string dockAlignment: root.pick("dock.alignment", Theme.dockSettings.alignment)
+    readonly property int dockIconSize: root.pick("dock.iconSize", Theme.dockSettings.iconSize)
+    readonly property int dockItemSpacing: root.pick("dock.itemSpacing", Theme.dockSettings.itemSpacing)
+    readonly property int dockPadding: root.pick("dock.padding", Theme.dockSettings.padding)
+    readonly property int dockMargin: root.pick("dock.margin", Theme.dockSettings.margin)
+    readonly property bool dockShowBackground: root.pick("dock.showBackground", Theme.dockSettings.showBackground)
+    readonly property bool dockShowBorder: root.pick("dock.showBorder", Theme.dockSettings.showBorder)
+    readonly property string dockIndicator: root.pick("dock.indicator", Theme.dockSettings.indicator)
+    readonly property string dockLaunchStyle: root.pick("dock.launchStyle", Theme.dockSettings.launchStyle)
+    readonly property bool dockPoof: root.pick("dock.poof", Theme.dockSettings.poof)
+    readonly property bool dockShowLabels: root.pick("dock.showLabels", Theme.dockSettings.showLabels)
+    readonly property bool dockAutoHide: root.pick("dock.autoHide", Theme.dockSettings.autoHide)
+    readonly property bool dockHideInGaming: root.pick("dock.hideInGaming", Theme.dockSettings.hideInGaming)
+    readonly property bool dockReserveSpace: root.pick("dock.reserveSpace", Theme.dockSettings.reserveSpace)
 
     readonly property int barOpacitySetting: root.pick("appearance.barOpacity", Theme.barOpacitySetting)
     readonly property int barOpacityPercent: root.barOpacitySetting >= 0
@@ -194,6 +236,13 @@ Singleton {
                 "bar.frameThickness": 6, "bar.gap": 8,
                 "workspaces.alwaysVisible": 5,
                 "workspaces.screenRanges": { "DP-3": [1, 5], "HDMI-A-1": [6, 10] }
+            },
+            "dock": {
+                "dock.settingsButton": true, "dock.magnify": 145, "dock.show": true, "dock.position": "left", "dock.alignment": "center",
+                "dock.iconSize": 40, "dock.itemSpacing": 6, "dock.padding": 8, "dock.margin": 0,
+                "dock.showBackground": true, "dock.showBorder": true, "dock.indicator": "line",
+                "dock.launchStyle": "wiggle", "dock.poof": true, "dock.showLabels": false,
+                "dock.autoHide": false, "dock.hideInGaming": true, "dock.reserveSpace": false
             },
             "fonts": {
                 "fonts.mode": "ryu", "fonts.ui": "Space Grotesk", "fonts.scale": 100,
